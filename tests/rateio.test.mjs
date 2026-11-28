@@ -50,3 +50,18 @@ test("rateio na entrada rápida: anexar as contas já preenche UC e titular; só
   assert.deepEqual(r, [[""], ["3.262.319.012-52", "JOÃO DA SILVA", ""], ["1.111.222.333-44", "MARIA SOUZA", ""]]);
   assert.deepEqual(erros, []);
 });
+
+test("rateio digitado depois de gerar: botão coloca no projeto aberto e a Guia 2 aparece", async () => {
+  const p = await nav.newPage(), erros = [];
+  p.on("pageerror", (e) => erros.push(e.message));
+  await p.goto(srv.url + "/"); await p.waitForFunction(() => typeof aplicarRatQ === "function");
+  await p.evaluate(() => { P = { ...EXAMPLE, _id: "x1", modalidade: "Autoconsumo local", benef: "" }; delete P._exemplo; syncForm() });
+  await p.click('#qMod [data-qmod="Autoconsumo remoto"]');
+  assert.equal(await p.isVisible("#qRatAplicar"), false);
+  await p.fill("#qRatTab input[data-rc='0']", "000109852701288"); await p.fill("#qRatTab input[data-rc='3']", "100");
+  assert.match(await p.textContent("#qRatAplicar"), /projeto aberto/);
+  await p.click("#qRatAplicar");
+  const r = await p.evaluate(() => { const h = BUILD.form(calc()).join(""); return [P.modalidade, /Guia 2/.test(h), /000109852701288/.test(h), /100,00 %/.test(h), document.querySelector("#qRatBox").hidden] });
+  assert.deepEqual(r, ["Autoconsumo remoto", true, true, true, true]);
+  assert.deepEqual(erros, []);
+});

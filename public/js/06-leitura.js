@@ -67,7 +67,17 @@ const DOC_KEYS={nome:"nome completo da pessoa do RG/CNH (nunca o nome da conta d
 
 const MODS=["Autoconsumo local","Autoconsumo remoto","Geração compartilhada","Múltiplas unidades consumidoras (EMUC)"];
 let qModSel="",qRat={L:[["","","","",""]],ger:{pc:""},lidas:false};
-function desenharQMod(){$("#qMod").innerHTML=MODS.map(m=>`<button type="button" class="chip" data-qmod="${esc(m)}" aria-pressed="${m===qModSel}">${esc(m.replace(" (EMUC)",""))}</button>`).join("");$("#qRatBox").hidden=!qModSel||qModSel==="Autoconsumo local";if(!$("#qRatBox").hidden&&typeof ratEditor==="function")ratEditor("qRatTab",qRat.L,()=>{},qRat.ger)}
+function desenharQMod(){$("#qMod").innerHTML=MODS.map(m=>`<button type="button" class="chip" data-qmod="${esc(m)}" aria-pressed="${m===qModSel}">${esc(m.replace(" (EMUC)",""))}</button>`).join("");$("#qRatBox").hidden=!qModSel||qModSel==="Autoconsumo local";if(!$("#qRatBox").hidden&&typeof ratEditor==="function")ratEditor("qRatTab",qRat.L,botaoRatQ,qRat.ger);botaoRatQ()}
+// projeto já gerado e aberto: o rateio digitado aqui vai direto para ele (Guia 2 do formulário + lista de beneficiárias)
+function botaoRatQ(){const b=$("#qRatAplicar");if(!b)return;const tem=qRat.L.some(r=>String(r[0]||"").trim())||String(qRat.ger.pc||"").trim();
+  b.hidden=$("#qRatBox").hidden||!tem||!P._id||!!P._exemplo;if(!b.hidden)b.textContent=`Colocar este rateio no projeto aberto (${P.nome||"cliente"})`}
+function aplicarRatQ(){
+  const L=qRat.L.filter(r=>String(r[0]||"").trim()).map(r=>[String(r[0]).trim(),r[1]||"",r[2]||"",r[3]||"",r[4]||""]);
+  L.unshift([P.uc||"",P.nome||"",[P.end,P.bairro,P.cidade].filter(Boolean).join(", "),qRat.ger.pc||"",String(mediaCons(P.consumo)||"")]);
+  P.modalidade=qModSel;gravarRateio(L);if(!L.some(r=>n(r[3]))&&L.every(r=>n(r[4])))calcRateio();
+  qRat={L:[["","","","",""]],ger:{pc:""},lidas:false};qModSel="";$("#q_rat").value="";$("#q_rat_n").textContent="";desenharQMod();
+  toast(`Rateio colocado no projeto de ${P.nome||"cliente"}. A Guia 2 está na última página do formulário.`)}
+document.addEventListener("click",e=>{if(e.target.closest("#qRatAplicar"))aplicarRatQ()});
 desenharQMod();
 $("#qMod").addEventListener("click",e=>{const b=e.target.closest("[data-qmod]");if(!b)return;qModSel=b.dataset.qmod;$("#qMod").classList.remove("falta");desenharQMod()});
 // contas do rateio: lê na hora e preenche a tabela (UC e titular); o usuário só digita a %
