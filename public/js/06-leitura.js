@@ -246,7 +246,24 @@ async function lerDatasheet(t,file,pot){
     if(k==="iP"&&pot||k==="mP"&&pot)continue; // mantém a potência escolhida pelo usuário
     const num=+String(v).replace(",",".");out[k]=texto.includes(k)||!isFinite(num)?String(v):num;
   }
+  // a IA às vezes não acha o modelo (datasheet de uma série inteira) ou corta a marca ("DEY"):
+  // completa pelo nome do arquivo e pela lista de marcas conhecidas, para a busca no INMETRO funcionar
+  const arq=modeloDoArquivo(file&&file.name);
+  if(!String(out[t+"Mod"]||"").trim()&&arq.mod)out[t+"Mod"]=arq.mod;
+  const fab=marcaConhecida(out[t+"Fab"])||arq.fab||marcaPeloModelo(out[t+"Mod"]);if(fab)out[t+"Fab"]=fab;
   return out;
+}
+const MARCAS=["Deye","Growatt","Solis","Sungrow","Huawei","Fronius","GoodWe","Hoymiles","Sofar","SAJ","Livoltek","Chint","APsystems","Fox ESS","Intelbras","Renovigi","Elgin","WEG","Tsuness","Canadian Solar","JA Solar","Jinko","Trina","Longi","TSUN","Hanersun","Risen","Astronergy","BYD","DAH Solar","Ronma","Sunova","OSDA","Znshine","Leapton","Sine","Ginlong","Kehua","Afore","Must","Solplanet","Sunway","Sigenergy","Ecoflow"];
+function marcaConhecida(x){const a=String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/gi,"").toLowerCase();if(a.length<3)return "";
+  const m=MARCAS.find(b=>b.replace(/[^a-z0-9]/gi,"").toLowerCase()===a)||MARCAS.find(b=>b.replace(/[^a-z0-9]/gi,"").toLowerCase().startsWith(a))||MARCAS.find(b=>a.startsWith(b.replace(/[^a-z0-9]/gi,"").toLowerCase()));return m||""}
+// séries com prefixo conhecido de um fabricante só
+function marcaPeloModelo(m){m=String(m||"").toUpperCase();return /^SUN-[\d.\/]+K-/.test(m)?"Deye":/^(MIN|MIC|MOD|MID|MAC|MAX) ?\d/.test(m)?"Growatt":/^S\d-GR/.test(m)?"Solis":/^SG\d/.test(m)?"Sungrow":/^SUN2000/.test(m)?"Huawei":""}
+function modeloDoArquivo(nome){
+  let b=String(nome||"").replace(/\.[a-z0-9]{2,4}$/i,"").replace(/\(\d+\)/g," ").replace(/\b(datasheet|data sheet|ficha tecnica|ficha técnica|manual|copia|cópia|copy)\b/gi," ").replace(/[_]+/g," ").replace(/\s+/g," ").trim();
+  const fab=MARCAS.find(m=>new RegExp("\\b"+m.replace(/ /g,"\\s*")+"\\b","i").test(b))||"";
+  if(fab)b=b.replace(new RegExp("\\b"+fab.replace(/ /g,"\\s*")+"\\b","i")," ").trim();
+  const tok=b.split(" ").filter(x=>/[a-z]/i.test(x)&&/\d/.test(x)&&x.length>=5).sort((x,y)=>y.length-x.length)[0]||"";
+  return {fab,mod:tok.replace(/[-.]+$/,"")};
 }
 ["I","M","A"].forEach(x=>$("#q_ds"+x).addEventListener("change",e=>{const f=e.target.files[0];$(`#q_ds${x}_n`).textContent=f?f.name:"";if(!f&&x!=="A")mostraEquipAuto()}));
 // entrada rápida: mostra ao lado do botão o datasheet guardado ou o equipamento da biblioteca que será usado

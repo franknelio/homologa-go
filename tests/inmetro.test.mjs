@@ -143,3 +143,14 @@ test("todos os documentos enviados à Equatorial saem com a assinatura do RT", a
   assert.deepEqual(r, { form: true, memo: true, unif: true, blocos: true, planta: true, placa: true, benef: true, email: true });
   assert.deepEqual(erros, []);
 });
+
+test("datasheet sem modelo e marca cortada: completa pelo nome do arquivo (para achar o INMETRO)", async () => {
+  const p = await nav.newPage(), erros = [];
+  p.on("pageerror", (e) => erros.push(e.message));
+  await p.route("**/api/ler-datasheet", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ dados: { iFab: "DEY", iMod: "", iVmax: 500 } }) }));
+  await p.goto(srv.url + "/"); await p.waitForFunction(() => typeof lerDatasheet === "function");
+  const r = await p.evaluate(async () => { sessao = { user: { id: "u1" }, access_token: "x" }; fileToImages = async () => [new Blob(["x"], { type: "image/jpeg" })];
+    const d = await lerDatasheet("i", new File(["%PDF"], "SUN-7.3K-G05P1-EU-CM2 (2) (1).pdf"), 7.3); return [d.iFab, d.iMod, d.iVmax] });
+  assert.deepEqual(r, ["Deye", "SUN-7.3K-G05P1-EU-CM2", 500]);
+  assert.deepEqual(erros, []);
+});
