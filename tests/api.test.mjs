@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { coords } from "../api/local.js";
-import { pontos } from "../api/inmetro.js";
+import { pontos, pontosPot } from "../api/inmetro.js";
 import tile from "../api/tile.js";
 
 const resposta = () => {
@@ -35,4 +35,13 @@ test("imagem de satélite exige login", async () => {
   assert.equal(r1.st, 401);
   const r2 = resposta(); await tile({ query: { z: "3", x: "99", y: "1" }, headers: {} }, r2);
   assert.equal(r2.st, 400);
+});
+
+test("INMETRO sem modelo: casa pela potência no modelo ou na descrição", () => {
+  assert.equal(pontosPot({ modelo: "SUN-7.3K-G05P1-EU-CM2", desc: "" }, 7.3), 6);
+  assert.equal(pontosPot({ modelo: "SUN-7K-G05P1-EU-CM2", desc: "" }, 7.3), 0);
+  assert.equal(pontosPot({ modelo: "SUN-17.3K-G05", desc: "" }, 7.3), 0);
+  assert.equal(pontosPot({ modelo: "MIN 6000TL-X", desc: "" }, 6), 6);
+  assert.equal(pontosPot({ modelo: "XYZ-1", desc: "STRING; 70V~500V; MONOFÁSICO; 7300W" }, 7.3), 5);
+  assert.equal(pontosPot({ modelo: "SUN-6K-G05P1", desc: "6000W" }, 7.3), 0);
 });

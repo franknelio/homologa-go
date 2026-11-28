@@ -264,7 +264,7 @@ $("#bAll").addEventListener("click",async()=>{
   if(podePasta){try{baseCli=await pastaBase()}catch(e){if(e.name==="AbortError"){toast("Nenhuma pasta escolhida.");return}}}
   // registro INMETRO faltando: busca sozinho antes de acusar a divergência
   for(const t of ["i","m"]){const f=marcaConhecida(P[t+"Fab"]);if(f&&f!==P[t+"Fab"]){P[t+"Fab"]=f;syncForm()}
-    if(!String(P[t+"Reg"]||"").trim()&&P[t+"Fab"]&&P[t+"Mod"]){toast(`Buscando o registro INMETRO do ${t==="i"?"inversor":"módulo"}…`);await buscarInmetro(t).catch(()=>{})}}
+    if(!String(P[t+"Reg"]||"").trim()&&P[t+"Fab"]&&(P[t+"Mod"]||n(P[t+"P"]))){toast(`Buscando o registro INMETRO do ${t==="i"?"inversor":"módulo"}…`);await buscarInmetro(t).catch(()=>{})}}
   {const cc=conferenciaCruzada(calc()),ruins=cc.filter(x=>x[0]==="bad"),av=cc.filter(x=>x[0]==="warn");
    const lim=t=>"• "+String(t).replace(/<[^>]+>/g,"");
    if(ruins.length&&!confirm(`Os documentos de ${P.nome||"este projeto"} têm ${ruins.length} divergência(s) que costumam reprovar:\n\n${ruins.map(x=>lim(x[1])).join("\n")}\n\nOK = gerar mesmo assim (não recomendado)\nCancelar = corrigir antes`))return;

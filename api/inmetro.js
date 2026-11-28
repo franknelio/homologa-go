@@ -101,7 +101,7 @@ export default async function handler(req, res) {
     } catch (e) { return res.status(502).json({ error: "não consegui baixar o registro no INMETRO (" + (e.message || e) + ")" }) }
   }
   const fab = String(req.query.fab || "").trim(), modelo = String(req.query.modelo || "").trim();
-  if (!fab || !modelo) return res.status(400).json({ error: "informe fabricante e modelo" });
+  if (!fab || (!modelo && !(Number(req.query.pot) > 0))) return res.status(400).json({ error: "informe fabricante e modelo (ou a potência)" });
   try {
     res.status(200).json(await consultar(fab, modelo, Number(req.query.pot) || 0));
   } catch (e) {
@@ -166,8 +166,34 @@ export function pontos(registrado, procurado, pot) {
 }
 const comum = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i };
 
+// sem modelo: casa pela potência no nome do modelo ("7.3K", "7K3", "7300") ou na descrição ("7300W")
+export function pontosPot(m, pot) {
+  if (!(pot > 0)) return 0;
+  const kw = pot < 100 ? pot : pot / 1000, w = Math.round(kw * 1000), nm = String(m.modelo || "").toUpperCase(), d = String(m.desc || m.descricao || "").toUpperCase().replace(/\s/g, "");
+  const kTxt = String(kw).replace(",", "."), toks = [kTxt + "K", kTxt.replace(".", "K") + (kTxt.includes(".") ? "" : "K"), kTxt + "KTL", String(w)];
+  const re = (t) => new RegExp("(^|[^0-9.])" + t.replace(/\./g, "\\.") + "([^0-9]|$)");
+  if (toks.some((t) => re(t).test(nm))) return 6;
+  if (new RegExp("(^|[^0-9])" + w + "W").test(d)) return 5;
+  return 0;
+}
 export async function consultar(fab, modelo, pot = 0) {
   const t0 = Date.now();
+  if (!modelo) {
+    const marcas = [...new Set([fab.toUpperCase(), fab.toUpperCase().split(/\s+/)[0]])];
+    let regs = [];
+    for (const m of marcas) { regs = await registrosDaMarca(m, t0 + 50000, () => false); if (regs.length) break }
+    const achados = [];
+    for (const r of regs) for (const m of r.modelos || []) {
+      if (/exclu/i.test(m.acao)) continue;
+      const p = pontosPot(m, pot); if (!p) continue;
+      achados.push({ exato: false, forte: true, pts: p + ((r.situacao || r.sit) === "Ativo" ? 2 : 0), registro: r.reg, situacao: r.situacao || r.sit || "", empresa: r.empresa || "", familia: r.familia || "", concessao: r.concessao || "", marca: m.marca || "", modelo: m.modelo, descricao: m.desc || "" });
+    }
+    achados.sort((a, b) => b.pts - a.pts);
+    const vistos = new Set(), lista = achados.filter((a) => !vistos.has(a.modelo) && vistos.add(a.modelo)).slice(0, 8);
+    const ativos = lista.filter((a) => /ativo/i.test(a.situacao) && a.pts >= 8);
+    return { ok: true, porPotencia: true, encontrado: ativos.length === 1 ? (({ pts, ...a }) => a)(ativos[0]) : null, opcoes: lista.map(({ pts, ...a }) => a),
+      consultados: regs.filter((r) => r.modelos).length, total: regs.length, limitado: !!regs.limitado, ms: Date.now() - t0 };
+  }
   // a busca do INMETRO casa pela marca; tenta o nome completo e depois só a primeira palavra
   const marcas = [...new Set([fab.toUpperCase(), fab.toUpperCase().split(/\s+/)[0]])];
   const achou = (r) => (r.modelos || []).some((m) => !/exclu/i.test(m.acao) && pontos(m.modelo, modelo, pot) >= 6);

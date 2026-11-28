@@ -99,14 +99,15 @@ async function lerContasRateio(fs){
 const inmBusca={},inmFeito=new Set();
 function inmetroAuto(){if(!sessao||!navigator.onLine)return;["i","m"].forEach(t=>{const k=`${P._id}|${t}|${P[t+"Fab"]}|${P[t+"Mod"]}`;if(!P[t+"Reg"]&&P[t+"Fab"]&&P[t+"Mod"]&&!inmBusca[t]&&!inmFeito.has(k)){inmFeito.add(k);buscarInmetro(t)}})}
 async function buscarInmetro(t){
-  const nome=t==="m"?"módulo":"inversor",fab=(P[t+"Fab"]||"").trim(),mod=(P[t+"Mod"]||"").trim();
+  {const f=typeof marcaConhecida==="function"&&marcaConhecida(P[t+"Fab"]);if(f&&f!==P[t+"Fab"]){P[t+"Fab"]=f;syncForm()}}
+  const nome=t==="m"?"módulo":"inversor",fab=(P[t+"Fab"]||"").trim(),mod=(P[t+"Mod"]||"").trim(),pot=n(P[t+"P"]);
   const st=x=>{const e=$("#inm_"+t);if(e)e.textContent=x};
-  if(!fab||!mod){st(`Informe fabricante e modelo do ${nome}.`);return}
+  if(!fab||(!mod&&!pot)){st(`Informe fabricante e modelo do ${nome}.`);return}
   if(!navigator.onLine||!sessao){st("A consulta precisa de internet e login.");return}
   const b=document.querySelector(`[data-inm="${t}"]`);if(b)b.disabled=true;
   st("Consultando o INMETRO, pode levar até 1 minuto…");inmBusca[t]=true;render();
   try{
-    const g=await inmetroGuardado(t,fab,mod).catch(()=>null);
+    const g=mod?await inmetroGuardado(t,fab,mod).catch(()=>null):null;
     if(g){P[t+"Reg"]=`Registro INMETRO nº ${g.reg}`;P["_inm"+t]=g.familia?`família ${g.modelo}`:"";delete P._exemplo;syncForm();store("hgo_current",P);render();
       st(`${g.reg}${g.situacao?" · "+g.situacao:""}${g.modelo&&nrmInm(g.modelo)!==nrmInm(mod)?" · modelo registrado "+g.modelo:""} · já estava ${g.fonte==="pasta"?"na pasta Certificados INMETRO":"guardado na sua conta"}, não precisei consultar o site.`);
       if(g.fonte==="pasta")guardarInm(t,fab,mod,{registro:g.reg,modelo:g.modelo},g.familia);else salvarCertificado(g).catch(()=>{});
@@ -115,6 +116,11 @@ async function buscarInmetro(t){
     const j=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(j.error||"erro "+r.status);
     let a=j.encontrado,familia=false;
+    // sem modelo no projeto: o INMETRO achou um único modelo ativo da marca nessa potência
+    if(!mod&&a){P[t+"Mod"]=a.modelo;P[t+"Reg"]=`Registro INMETRO nº ${a.registro}`;delete P._exemplo;syncForm();store("hgo_current",P);render();guardarInm(t,fab,a.modelo,a,false);
+      st(`${a.registro} · ${a.situacao||""} · modelo ${a.modelo} (o projeto estava sem modelo: achei pela marca e pela potência de ${P[t+"P"]} ${t==="i"?"kW":"W"}, confira)`);toast(`Inversor: ${a.modelo} · INMETRO ${a.registro}`);return}
+    if(!mod){st(j.opcoes.length?`O projeto está sem o modelo. Achei estes modelos ${fab} de ${P[t+"P"]} ${t==="i"?"kW":"W"} no INMETRO, toque no certo:`:`Não achei modelo ${fab} de ${P[t+"P"]} ${t==="i"?"kW":"W"} no INMETRO. Informe o modelo do ${nome}.`);
+      const e=$("#inm_"+t);if(e&&j.opcoes.length)e.insertAdjacentHTML("beforeend",`<span class="inmop">${j.opcoes.slice(0,6).map(o=>`<button type="button" class="btn" data-inmreg="${t}|${esc(o.registro)}|${esc(o.modelo)}">${esc(o.modelo)} · ${esc(o.registro)} · ${esc(o.situacao||"")}</button>`).join("")}</span>`);return}
     // sem o modelo exato, usa o registro ativo da mesma série (o registro do INMETRO vale para a família)
     if(!a&&j.opcoes&&j.opcoes.length){const serie=x=>String(x||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);const f=j.opcoes.find(o=>serie(o.modelo)===serie(mod)&&/ativo/i.test(o.situacao||""));if(f){a=f;familia=true}}
     const opc=(lista)=>{const e=$("#inm_"+t);if(!e||!lista.length)return;e.insertAdjacentHTML("beforeend",`<span class="inmop">${lista.map(o=>`<button type="button" class="btn" data-inmreg="${t}|${esc(o.registro)}">${esc(o.modelo)} · ${esc(o.registro)} · ${esc(o.situacao||"")}</button>`).join("")}</span>`)};
@@ -129,7 +135,7 @@ async function buscarInmetro(t){
   finally{if(b)b.disabled=false;inmBusca[t]=false;render()}
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-inm]");if(b)buscarInmetro(b.dataset.inm)});
-document.addEventListener("click",e=>{const b=e.target.closest("[data-inmreg]");if(!b)return;const [t,reg]=b.dataset.inmreg.split("|");P[t+"Reg"]=`Registro INMETRO nº ${reg}`;syncForm();store("hgo_current",P);render();toast(`Registro ${reg} aplicado`)});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-inmreg]");if(!b)return;const [t,reg,modelo]=b.dataset.inmreg.split("|");P[t+"Reg"]=`Registro INMETRO nº ${reg}`;if(modelo&&!String(P[t+"Mod"]||"").trim())P[t+"Mod"]=modelo;syncForm();store("hgo_current",P);render();toast(`Registro ${reg} aplicado`)});
 
 /* ---------------- localização e imagem de satélite ---------------- */
 // sem imagem de satélite na planta: busca sozinha pelo link, coordenadas ou endereço (uma vez por projeto)

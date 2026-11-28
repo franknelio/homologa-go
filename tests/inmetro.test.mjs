@@ -154,3 +154,15 @@ test("datasheet sem modelo e marca cortada: completa pelo nome do arquivo (para 
   assert.deepEqual(r, ["Deye", "SUN-7.3K-G05P1-EU-CM2", 500]);
   assert.deepEqual(erros, []);
 });
+
+test("inversor sem modelo: busca pela marca e potência e preenche modelo e registro", async () => {
+  const p = await nav.newPage(), erros = [], urls = [];
+  p.on("pageerror", (e) => erros.push(e.message));
+  await p.route("**/api/inmetro?fab=*", (r) => { urls.push(r.request().url()); r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, porPotencia: true, encontrado: { registro: "004644/2026", modelo: "SUN-7.3K-G05P1-EU-CM2", situacao: "Ativo" }, opcoes: [], total: 1, consultados: 1 }) }) });
+  await p.goto(srv.url + "/"); await p.waitForFunction(() => typeof buscarInmetro === "function");
+  const r = await p.evaluate(async () => { sessao = { user: { id: "u1" }, access_token: "x" }; store("hgo_inm", {});
+    P = { ...P, _id: "z", iFab: "DEY", iMod: "", iP: 7.3, iReg: "" }; await buscarInmetro("i"); return [P.iFab, P.iMod, P.iReg] });
+  assert.deepEqual(r, ["Deye", "SUN-7.3K-G05P1-EU-CM2", "Registro INMETRO nº 004644/2026"]);
+  assert.match(urls[0], /fab=Deye&modelo=&pot=7.3/);
+  assert.deepEqual(erros, []);
+});
