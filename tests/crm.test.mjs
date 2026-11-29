@@ -42,3 +42,26 @@ test("arquivo que chega depois entra; contrato nunca vira procuração", async (
   const r = await app.evaluate(() => [document.querySelector("#q_proc").files.length, qFiles.length]);
   assert.deepEqual(r, [0, 2]);
 });
+
+test("conta marcada 'Receptora' no grupo vai para o rateio; a 'Geradora' fica como conta principal", async () => {
+  await app.evaluate(() => { qFiles = []; qGerFile = null; renderChips(); document.querySelector("#q_rat").value = ""; qModSel = ""; desenharQMod();
+    fileToImages = async () => [new Blob(["x"], { type: "image/jpeg" })]; const orig = sample.json; sample.json = async (p, o) => (o && o.tipo === "classificar" ? { tipo: "fatura" } : orig(p, o)) });
+  await crm.evaluate((base) => {
+    window.__app.postMessage({ tipo: "hgo-crm-arquivos",
+      arquivos: [{ nome: "000109843401215.pdf", b64: btoa("%PDF-1.4 g") }, { nome: "000110136801261.pdf", b64: btoa("%PDF-1.4 r") }],
+      mensagens: [{ autor: "Julia", arquivo: "000109843401215.pdf" }, { autor: "Julia", citado: "000109843401215.pdf", texto: "Geradora" },
+                  { autor: "Julia", arquivo: "000110136801261.pdf" }, { autor: "Julia", citado: "000110136801261.pdf", texto: "Receptora" }] }, base);
+  }, base);
+  await app.waitForFunction(() => document.querySelector("#q_rat").files.length === 1, null, { timeout: 15000 });
+  const r = await app.evaluate(() => [qFiles.map((f) => f.name), qGerFile?.name, [...document.querySelector("#q_rat").files].map((f) => f.name), qModSel]);
+  assert.deepEqual(r, [["000109843401215.pdf"], "000109843401215.pdf", ["000110136801261.pdf"], "Autoconsumo remoto"]);
+});
+
+test("duas contas sem rótulo: pergunta qual é a geradora e manda a outra para o rateio", async () => {
+  await app.evaluate(() => { qGerFile = null; qFiles = [new File(["%PDF a"], "conta_A.pdf", { type: "application/pdf" }), new File(["%PDF b"], "conta_B.pdf", { type: "application/pdf" })]; renderChips();
+    document.querySelector("#q_rat").value = ""; qModSel = "Autoconsumo local"; desenharQMod(); window.__r = separaContas() });
+  await app.waitForSelector("#gerEsc [data-ger='1']");
+  await app.click("#gerEsc [data-ger='1']");
+  const r = await app.evaluate(async () => [await window.__r, qFiles.map((f) => f.name), [...document.querySelector("#q_rat").files].map((f) => f.name), qModSel]);
+  assert.deepEqual(r, [true, ["conta_B.pdf"], ["conta_A.pdf"], "Autoconsumo remoto"]);
+});

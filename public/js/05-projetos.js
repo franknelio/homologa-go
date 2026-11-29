@@ -106,7 +106,7 @@ $("#drawer").addEventListener("click",async e=>{
 });
 function afterLoad(){ajustaLigacao();ajustaAnexos();ajustaCoord();store("hgo_current",P);buildFormFresh();render();$("#drawer").hidden=true;carregarArt();inmetroAuto();plantaAuto()}
 function buildFormFresh(){const f=$("#form");const nf=f.cloneNode(false);f.replaceWith(nf);buildForm()}
-$("#bNew").addEventListener("click",()=>{P={...BLANK,...(load("hgo_rt")||{})};plantaImg=null;afterLoad();toast("Novo projeto em branco")});
+$("#bNew").addEventListener("click",()=>{P={...BLANK,...(load("hgo_rt")||{})};qFiles=[];qGerFile=null;renderChips();plantaImg=null;afterLoad();toast("Novo projeto em branco")});
 $("#bExample").addEventListener("click",()=>{P={...EXAMPLE};plantaImg=null;afterLoad()});
 $("#bImport").addEventListener("click",()=>$("#fImport").click());
 $("#fImport").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{P=JSON.parse(r.result);P._id=novoId();plantaImg=P.planta||null;afterLoad();toast("Projeto importado")}catch(err){toast("Arquivo .json inválido")}};r.readAsText(f)});

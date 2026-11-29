@@ -29,7 +29,7 @@ function autoStrings(){
 }
 
 /* ---------------- documentos → imagens ---------------- */
-let sample=null,imgLimits=null,qFiles=[];
+let sample=null,imgLimits=null,qFiles=[],qGerFile=null;
 function scaleToBlob(src,w,h,max=1800){
   const s=Math.min(1,max/Math.max(w,h));const cv=document.createElement("canvas");cv.width=Math.round(w*s);cv.height=Math.round(h*s);
   cv.getContext("2d").drawImage(src,0,0,cv.width,cv.height);return new Promise(r=>cv.toBlob(r,"image/jpeg",0.85));
@@ -50,7 +50,25 @@ async function fileToImages(f,maxPag=2){
 function renderChips(){$("#qChips").innerHTML=qFiles.map((f,i)=>`<span class="chip"><span>${esc(f.name)}</span><button type="button" data-rm="${i}" aria-label="Remover ${esc(f.name)}">×</button></span>`).join("")}
 function addFiles(list){for(const f of list){if(f.type.startsWith("image/")||f.type==="application/pdf"||/\.pdf$/i.test(f.name))qFiles.push(f)}renderChips()}
 $("#qFiles").addEventListener("change",e=>{addFiles(e.target.files);e.target.value=""});
-$("#qChips").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(b){qFiles.splice(+b.dataset.rm,1);renderChips()}});
+$("#qChips").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(b){if(qFiles[+b.dataset.rm]===qGerFile)qGerFile=null;qFiles.splice(+b.dataset.rm,1);renderChips()}});
+// contas das UCs receptoras vão para o quadro do rateio (lidas na hora quando ler=true)
+function addRatFiles(list,ler){const dt=new DataTransfer();for(const f of [...$("#q_rat").files,...list])dt.items.add(f);$("#q_rat").files=dt.files;
+  if(!qModSel||qModSel==="Autoconsumo local"){qModSel="Autoconsumo remoto";desenharQMod()}
+  if(ler)$("#q_rat").dispatchEvent(new Event("change",{bubbles:true}));else $("#q_rat_n").textContent=dt.files.length+" conta(s)"}
+// mais de uma conta no quadro 2: qual é a da UC geradora? (as outras viram contas do rateio)
+function perguntaGeradora(fs){return new Promise(ok=>{
+  const box=document.createElement("div");box.id="gerEsc";box.style.cssText="position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px";
+  box.innerHTML=`<div style="background:#fff;border-radius:12px;max-width:440px;width:100%;padding:18px;font-size:14px"><b style="font-size:16px">Qual conta é da UC geradora?</b><p style="margin:8px 0 12px;color:#555">Chegaram ${fs.length} contas. A geradora é a do endereço onde vão os painéis; as outras entram no rateio como receptoras.</p>
+  ${fs.map((f,i)=>`<button type="button" class="btn" data-ger="${i}" style="display:block;width:100%;text-align:left;margin:6px 0">⚡ ${esc(f.name)}</button>`).join("")}
+  <button type="button" class="btn" data-ger="todas" style="display:block;width:100%;margin-top:10px">São todas da mesma UC</button><button type="button" class="btn" data-ger="x" style="display:block;width:100%;margin-top:6px">Cancelar</button></div>`;
+  box.addEventListener("click",e=>{const b=e.target.closest("[data-ger]");if(!b)return;box.remove();ok(b.dataset.ger==="x"?null:b.dataset.ger==="todas"?-1:+b.dataset.ger)});
+  document.body.appendChild(box)})}
+async function separaContas(){
+  if(qFiles.length<2)return true;
+  let i=qGerFile?qFiles.indexOf(qGerFile):-2;
+  if(i<0&&i!==-1)i=await perguntaGeradora(qFiles);
+  if(i===null)return false;if(i===-1)return true;
+  const ger=qFiles[i],outras=qFiles.filter((_,k)=>k!==i);qFiles=[ger];qGerFile=ger;renderChips();addRatFiles(outras,false);return true}
 const drop=$("#drop");
 ["dragenter","dragover"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("over")}));
 ["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("over")}));
@@ -94,6 +112,7 @@ $("#qGo").addEventListener("click",async()=>{
   const msg=t=>$("#qMsg").textContent=t;
   const iP=n($("#q_iP").value),iQ=n($("#q_iQ").value)||1,mP=n($("#q_mP").value),mQ=n($("#q_mQ").value);
   if(!iP||!mP||!mQ){msg("Informe a potência do inversor, a potência e a quantidade de módulos.");return}
+  if(!(await separaContas())){msg("Geração cancelada: escolha qual conta é da UC geradora.");return}
   if(!qModSel){msg("Escolha a modalidade de compensação.");$("#qMod").classList.add("falta");$("#qMod").scrollIntoView({block:"center",behavior:"smooth"});return}
   const btn=$("#qGo");btn.disabled=true;
   try{

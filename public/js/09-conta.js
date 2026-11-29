@@ -74,7 +74,8 @@ if(/[?&]crm=1/.test(location.search)&&window.opener){
     const conteudo=o.b64||o.base64||o.conteudo||o.content||(dataUrl(o.data)?o.data:null)||(dataUrl(o.dataUrl)?o.dataUrl:null)||(dataUrl(o.url)?o.url:null);
     const bin=o.buf||o.buffer||o.bytes||(o.data instanceof ArrayBuffer||ArrayBuffer.isView(o.data)?o.data:null)||(o.blob instanceof Blob?o.blob:null)||(o.file instanceof Blob?o.file:null);
     const url=!conteudo&&typeof o.url==="string"&&/^https:\/\//i.test(o.url)?o.url:null;
-    if(conteudo||bin||url){fora.push({nome:o.nome||o.name||o.fileName||o.filename||"arquivo",mime:o.mime||o.mimeType||o.mimetype||o.type||o.tipoArquivo||"",papel:String(o.papel||o.role||o.categoria||o.tipo||"").toLowerCase(),conteudo,bin,url});return fora}
+    if(conteudo||bin||url){const leg=[o.legenda,o.caption,o.texto,o.text,o.mensagem,o.descricao,typeof o.body==="string"&&o.body.length<300?o.body:""].filter(x=>typeof x==="string").join(" ");
+      fora.push({leg,nome:o.nome||o.name||o.fileName||o.filename||"arquivo",mime:o.mime||o.mimeType||o.mimetype||o.type||o.tipoArquivo||"",papel:String(o.papel||o.role||o.categoria||o.tipo||"").toLowerCase(),conteudo,bin,url});return fora}
     for(const [k,v] of Object.entries(o))if(v&&typeof v==="object")achaArquivos(v,fora,vistos,prof+1);
     return fora;
   }
@@ -96,6 +97,18 @@ if(/[?&]crm=1/.test(location.search)&&window.opener){
     if(!sample||!(f.type.startsWith("image/")||f.type==="application/pdf"))return "";
     try{const imgs=await fileToImages(f,1);const r=await sample.json("",{images:imgs.slice(0,1),tipo:"classificar"});return ({rg_cnh:"doc",fatura:"fatura",procuracao:"proc",contrato:"contrato"})[String(r.tipo||"").trim()]||""}catch(_){return ""}
   }
+  // textos do grupo (legendas e respostas como "Geradora"/"Receptora" citando o PDF), na ordem em que chegaram
+  const textosCRM=[];
+  const juntaTextos=o=>{const v=new Set(),go=(x,p)=>{if(x==null||p>8)return;if(typeof x==="string"){if(x.length<400&&!dataUrl(x))textosCRM.push(x)}else if(typeof x==="number")textosCRM.push(String(x));
+    else if(typeof x==="object"&&!(x instanceof Blob)&&!(x instanceof ArrayBuffer)&&!ArrayBuffer.isView(x)&&!v.has(x)){v.add(x);for(const [k,y] of Object.entries(x))if(!/b64|base64|conteudo|content|buf|bytes|dataurl/i.test(k))go(y,p+1)}};go(o,0)};
+  const rotulo=t=>{t=String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");return /\bgerador|\bgeracao\b|\bgerad\b/.test(t)?"ger":/receptor|benefici|recebe(dor)?a?\b|rateio/.test(t)?"rec":""};
+  function rotuloConta(a){
+    const direto=rotulo(a.leg+" "+a.nome+" "+a.papel);if(direto)return direto;
+    const base=String(a.nome||"").replace(/\.[a-z0-9]{2,4}$/i,""),dig=base.replace(/\D/g,"");
+    const casa=t=>(base.length>=5&&t.includes(base))||(dig.length>=8&&t.replace(/\D/g,"").includes(dig));
+    let melhor="",dist=9;
+    textosCRM.forEach((t,i)=>{if(!casa(t))return;for(let k=Math.max(0,i-2);k<=Math.min(textosCRM.length-1,i+3);k++){if(k===i||casa(textosCRM[k]))continue;const r=rotulo(textosCRM[k]);if(r&&Math.abs(k-i)<dist){melhor=r;dist=Math.abs(k-i)}}});
+    return melhor}
   const usados={doc:0,fatura:0,proc:0};
   async function usaArquivos(lista){
     const res={doc:0,fatura:0,proc:0,outros:0,erros:[]};
@@ -105,7 +118,9 @@ if(/[?&]crm=1/.test(location.search)&&window.opener){
       if(!f.type){const t=mimeDoNome(f.name);if(t)f=new File([f],f.name,{type:t})}
       let p=papelDe(a);if(!p)p=await classifica(f);
       if(p==="doc"&&!$("#q_docTit").files.length&&!usados.doc){arquivoNoCampo("#q_docTit",f);usados.doc++;res.doc++}
-      else if(p==="fatura"){addFiles([f]);usados.fatura++;res.fatura++}
+      else if(p==="fatura"){const r=rotuloConta(a);
+        if(r==="rec")addRatFiles([f],true);else{addFiles([f]);if(r==="ger")qGerFile=f}
+        usados.fatura++;res.fatura++}
       else if(p==="proc"&&!ehContrato(f.name)&&!usados.proc){arquivoNoCampo("#q_proc",f);usados.proc++;res.proc++}
       else res.outros++;
     }
@@ -119,12 +134,12 @@ if(/[?&]crm=1/.test(location.search)&&window.opener){
   addEventListener("message",async e=>{
     if(!ORIGEM_CRM.test(e.origin)||!e.data||typeof e.data!=="object"||!/^hgo-crm/.test(String(e.data.tipo||""))||/pronto|recebido|projeto/.test(e.data.tipo))return;
     // arquivos que chegam depois, numa mensagem separada
-    if(recebido){const L=achaArquivos(e.data);if(!L.length)return;arqsCRM.push(...L);const r=await usaArquivos(L);try{e.source.postMessage({tipo:"hgo-crm-recebido",n:arqsCRM.length},e.origin)}catch(_){}
+    if(recebido){juntaTextos(e.data);const L=achaArquivos(e.data);if(!L.length)return;arqsCRM.push(...L);const r=await usaArquivos(L);try{e.source.postMessage({tipo:"hgo-crm-recebido",n:arqsCRM.length},e.origin)}catch(_){}
       const falta=avisoFinal(dadosCRM||{},r.erros.length?` (não abri: ${r.erros.join("; ")})`:"");if(!falta.length&&qModSel)setTimeout(()=>$("#qGo").click(),400);return}
     if(e.data.tipo!=="hgo-crm-dados")return;
     recebido=true;
     const d=e.data.dados||{};dadosCRM=d;nomeCRM=d.cliente||d.nome||"cliente";
-    const arqs=achaArquivos(e.data);arqsCRM=arqs;
+    juntaTextos(e.data);const arqs=achaArquivos(e.data);arqsCRM=arqs;
     try{
       $("#bNew").click();
       aviso("📥 Recebido do CRM: "+nomeCRM+". Separando os "+arqs.length+" arquivo(s)…");
