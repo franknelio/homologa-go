@@ -178,7 +178,7 @@
       [/diagrama unifilar/, () => [ultimo(/^03_/)]],
       [/diagrama de blocos/, () => [ultimo(/^04_/)]],
       [/relatorio de ensaio/, () => [ultimo(/^08_inmetro_inversor/)]],
-      // lista do rateio + as contas das UCs receptoras (07_Fatura_rateio_*); se o campo só aceita 1 arquivo, as contas vão em "Documentos adicionais"
+      // lista do rateio + contas das UCs receptoras (07_Fatura_rateio_*); se o campo aceita 1 arquivo so, as contas vao em "Documentos adicionais"
       [/lista de unidades consumidoras/, (multi) => (D.modalidade && !/local/i.test(D.modalidade) ? [ultimo(/^07_lista/) || ultimo(/^07_(?!fatura)/), ...(multi ? faturasRat() : [])] : [])],
       [/documentos adicionais/, (multi) => (multi ? [ultimo(/^05_/), ultimo(/^06_/), ultimo(/^08_inmetro_modulo/), ...(listaMulti() ? [] : faturasRat())] : [ultimo(/^05_/)])],
     ];
