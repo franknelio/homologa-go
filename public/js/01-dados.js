@@ -160,7 +160,7 @@ function calc(){
   const cons=String(P.consumo||"").split(/[,;\s]+/).map(n).filter(x=>x>0); c.cons=cons;
   c.consMed=cons.length?cons.reduce((a,b)=>a+b,0)/cons.length:0;
   c.cobertura=c.consMed?c.gerMes/c.consMed*100:0;
-  c.benef=String(P.benef||"").split(/\n/).map(l=>l.split(";").map(s=>s.trim())).filter(r=>r[0]);
+  c.benef=String(P.benef||"").split(/\n/).map(l=>l.split(";").map(s=>s.trim())).filter(r=>r[0]);if(typeof ratSemGeradora==="function")c.benef=ratSemGeradora(c.benef);
   c.ndiv=P.ligacao==="Monofásico"?"F+N":P.ligacao==="Bifásico"?"2F+N":"3F+N";
   c.condCA=P.iFases.startsWith("Trif")?"3F+N+T":P.iFases.startsWith("Bif")?"2F+T":"F+N+T";
   return c;

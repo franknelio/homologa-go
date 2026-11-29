@@ -87,11 +87,10 @@ const MODS=["Autoconsumo local","Autoconsumo remoto","Geração compartilhada","
 let qModSel="",qRat={L:[["","","","",""]],ger:{pc:""},lidas:false};
 function desenharQMod(){$("#qMod").innerHTML=MODS.map(m=>`<button type="button" class="chip" data-qmod="${esc(m)}" aria-pressed="${m===qModSel}">${esc(m.replace(" (EMUC)",""))}</button>`).join("");$("#qRatBox").hidden=!qModSel||qModSel==="Autoconsumo local";if(!$("#qRatBox").hidden&&typeof ratEditor==="function")ratEditor("qRatTab",qRat.L,botaoRatQ,qRat.ger);botaoRatQ()}
 // projeto já gerado e aberto: o rateio digitado aqui vai direto para ele (Guia 2 do formulário + lista de beneficiárias)
-function botaoRatQ(){const b=$("#qRatAplicar");if(!b)return;const tem=qRat.L.some(r=>String(r[0]||"").trim())||String(qRat.ger.pc||"").trim();
+function botaoRatQ(){const b=$("#qRatAplicar");if(!b)return;const tem=qRat.L.some(r=>String(r[0]||"").trim());
   b.hidden=$("#qRatBox").hidden||!tem||!P._id||!!P._exemplo;if(!b.hidden)b.textContent=`Colocar este rateio no projeto aberto (${P.nome||"cliente"})`}
 function aplicarRatQ(){
   const L=qRat.L.filter(r=>String(r[0]||"").trim()).map(r=>[String(r[0]).trim(),r[1]||"",r[2]||"",r[3]||"",r[4]||""]);
-  L.unshift([P.uc||"",P.nome||"",[P.end,P.bairro,P.cidade].filter(Boolean).join(", "),qRat.ger.pc||"",String(mediaCons(P.consumo)||"")]);
   P.modalidade=qModSel;guardarContasRateio([...$("#q_rat").files]);gravarRateio(L);if(!L.some(r=>n(r[3]))&&L.every(r=>n(r[4])))calcRateio();
   qRat={L:[["","","","",""]],ger:{pc:""},lidas:false};qModSel="";$("#q_rat").value="";$("#q_rat_n").textContent="";desenharQMod();
   toast(`Rateio colocado no projeto de ${P.nome||"cliente"}. A Guia 2 está na última página do formulário.`)}
@@ -179,10 +178,10 @@ Regras: a conta muitas vezes NÃO está no nome do cliente, por isso não devolv
     ["i","m"].forEach(t=>{if(P[t+"Fab"]&&P[t+"Mod"])buscarInmetro(t)});
     plantaAuto(true);
     const contas=qModSel!=="Autoconsumo local"?[...$("#q_rat").files]:[];
-    // rateio digitado na entrada rápida (a UC geradora entra primeiro, com a % dela)
+    // rateio digitado na entrada rápida: só as UCs receptoras (a geradora consome no local e não entra no rateio)
     let ratLido=false;
     if(qModSel!=="Autoconsumo local"){const L=qRat.L.filter(r=>String(r[0]||"").trim()).map(r=>[String(r[0]).trim(),r[1]||"",r[2]||"",r[3]||"",r[4]||""]);
-      if(L.length||qRat.ger.pc){L.unshift([P.uc||"",P.nome||"",[P.end,P.bairro,P.cidade].filter(Boolean).join(", "),qRat.ger.pc||"",String(mediaCons(P.consumo)||"")]);gravarRateio(L);
+      if(L.length){gravarRateio(L);
         ratLido=qRat.lidas;if(!L.some(r=>n(r[3]))&&L.every(r=>n(r[4])))calcRateio()}}
     qRat={L:[["","","","",""]],ger:{pc:""},lidas:false};
     qModSel="";desenharQMod();$("#q_rat").value="";$("#q_rat_n").textContent="";

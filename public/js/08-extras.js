@@ -45,14 +45,14 @@ function linhasRateio(){return String(P.benef||"").split(/\n/).map(l=>l.split(";
 /* tabela do rateio: nº da UC, titular e % de cada UC, sem precisar escrever no formato de texto */
 function ratEditor(id,L,salvar,ger){
   const el=document.getElementById(id);if(!el)return;
-  const soma=()=>L.reduce((a,r)=>a+n(r[3]),0)+(ger?n(ger.pc):0);
-  const somaTxt=()=>{const s2=soma();return `<span class="ratSoma ${L.length||ger&&ger.pc?Math.abs(s2-100)<0.01?"ok":"bad":""}">Soma: ${fmt(s2,2)}%${L.length&&Math.abs(s2-100)>=0.01?" (precisa dar 100%)":""}</span>`};
+  const soma=()=>{const R=L.filter(r=>String(r[0]||"").trim());return R.length===1&&!String(R[0][3]||"").trim()?100:L.reduce((a,r)=>a+n(r[3]),0)};
+  const somaTxt=()=>{const s2=soma();return `<span class="ratSoma ${L.length?Math.abs(s2-100)<0.01?"ok":"bad":""}">Soma: ${fmt(s2,2)}%${L.length&&Math.abs(s2-100)>=0.01?" (precisa dar 100%)":""}</span>`};
   const inp=(i,c,v,ph,dec)=>`<input data-ri="${i}" data-rc="${c}" value="${esc(v||"")}" placeholder="${ph}"${dec?' inputmode="decimal"':""}>`;
   el.innerHTML=`<table class="rat"><thead><tr><th>Nº da UC</th><th>Titular</th><th>%</th><th></th></tr></thead><tbody>
-  ${ger?`<tr><td colspan="2"><b>UC geradora</b> (consome no local)</td><td><input data-rg value="${esc(ger.pc||"")}" placeholder="%" inputmode="decimal"></td><td></td></tr>`:""}
+  ${ger?`<tr><td colspan="4" class="ratGer">UC geradora: consome no local; o excedente vai para as receptoras abaixo${L.filter(r=>String(r[0]||"").trim()).length<=1?" (uma receptora = 100%)":""}</td></tr>`:""}
   ${L.map((r,i)=>`<tr><td>${inp(i,0,r[0],"nº da UC")}</td><td>${inp(i,1,r[1],"titular")}</td><td>${inp(i,3,r[3],"%",1)}</td><td><button type="button" class="btn" data-rx="${i}" title="Remover esta UC">×</button></td></tr>`).join("")}
   </tbody></table><div class="inm"><button type="button" class="btn" data-radd>+ Adicionar UC do rateio</button>${somaTxt()}</div>`;
-  el.oninput=(e)=>{const t=e.target;if(t.dataset.rg!==undefined)ger.pc=t.value;else if(t.dataset.ri!==undefined)L[+t.dataset.ri][+t.dataset.rc]=t.value;else return;
+  el.oninput=(e)=>{const t=e.target;if(t.dataset.ri!==undefined)L[+t.dataset.ri][+t.dataset.rc]=t.value;else return;
     const sp=el.querySelector(".ratSoma");if(sp)sp.outerHTML=somaTxt();salvar(L)};
   el.onclick=(e)=>{const x=e.target.closest("[data-rx]");if(x){L.splice(+x.dataset.rx,1);salvar(L);ratEditor(id,L,salvar,ger);return}
     if(e.target.closest("[data-radd]")){L.push(["","","","",""]);ratEditor(id,L,salvar,ger);const ins=el.querySelectorAll('input[data-rc="0"]');ins[ins.length-1]?.focus()}};
@@ -63,12 +63,20 @@ function desenharRatForm(){
   const L=linhasRateio();
   ratEditor("ratTab",L,(L2)=>{P.benef=ratTexto(L2);delete P._exemplo;const ta=$("#f_benef");if(ta)ta.value=P.benef;clearTimeout(ratT);ratT=setTimeout(()=>{store("hgo_current",P);render()},300)});
 }
-function gravarRateio(L){P.benef=L.map(r=>[r[0],r[1]||"",r[2]||"",r[3]||"",r[4]||""].join(" ; ")).join("\n");delete P._exemplo;syncForm();store("hgo_current",P);render()}
+/* regra do usuário: a geradora NÃO entra no rateio. Ela consome no local e o excedente vai todo para as receptoras
+   (uma receptora = 100%; várias = dividem 100%). Tira a geradora da lista e acerta as % (corrige projetos antigos). */
+function ratSemGeradora(L){
+  const dig=x=>String(x||"").replace(/\D/g,""),g=dig(P.uc);
+  const R=L.filter(r=>!(g&&dig(r[0])===g));const tirou=R.length!==L.length;
+  if(R.length===1&&(tirou||!String(R[0][3]||"").trim()))R[0][3]="100";
+  else if(R.length>1&&tirou){const s=R.reduce((a,r)=>a+n(r[3]),0);if(s>0&&R.every(r=>n(r[3])>0)){let soma=0;R.forEach((r,i)=>{const pc=i===R.length-1?Math.round((100-soma)*100)/100:Math.round(n(r[3])/s*10000)/100;soma+=pc;r[3]=fmt(pc).replace(".","")})}}
+  return R}
+function gravarRateio(L){L=ratSemGeradora(L);P.benef=L.map(r=>[r[0],r[1]||"",r[2]||"",r[3]||"",r[4]||""].join(" ; ")).join("\n");delete P._exemplo;syncForm();store("hgo_current",P);render()}
 function calcRateio(){
   const st=x=>{const e=$("#ratSt");if(e)e.textContent=x};
   let L=linhasRateio();
-  // a UC geradora entra no rateio com o próprio consumo
-  if(P.uc&&!L.some(r=>r[0].replace(/\D/g,"")===String(P.uc).replace(/\D/g,""))){const m=mediaCons(P.consumo);if(m)L.unshift([P.uc,P.nome||"",[P.end,P.bairro,P.cidade].filter(Boolean).join(", "),"",String(m)])}
+  // só as receptoras dividem o excedente (a geradora consome no local e não entra)
+  L=ratSemGeradora(L);if(L.length===1){gravarRateio(L);st("Uma UC receptora: ela recebe 100% do excedente.");return}
   const sem=L.filter(r=>!n(r[4]));
   if(!L.length){st("Adicione as contas das UCs do rateio.");return}
   if(sem.length){st(`Falta o consumo médio (5ª coluna) de: ${sem.map(r=>r[0]).join(", ")}.`);return}
