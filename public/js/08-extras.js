@@ -78,7 +78,14 @@ function calcRateio(){
 }
 document.addEventListener("click",e=>{if(e.target.closest("#bRat"))calcRateio()});
 document.addEventListener("change",e=>{if(e.target.id!=="ratFiles"||!e.target.files.length)return;const fs=[...e.target.files];e.target.value="";lerContasRateio(fs)});
+// contas das UCs do rateio ficam guardadas no projeto: vão para a pasta do cliente (07_Fatura_rateio_*) e para o portal
+function guardarContasRateio(fs){
+  if(!P._id||!fs.length)return;P._anexos={...(P._anexos||{})};
+  const ja=new Set(Object.entries(P._anexos).filter(([k])=>/^rat\d+$/.test(k)).map(([,v])=>v));let k=Object.keys(P._anexos).filter(x=>/^rat\d+$/.test(x)).length;
+  for(const f of fs){if(ja.has(f.name))continue;const key="rat"+(++k);P._anexos[key]=f.name;f.arrayBuffer().then(buf=>anexoPut(P._id,key,{nome:f.name,tipo:f.type,buf})).catch(()=>{})}
+  store("hgo_current",P)}
 async function lerContasRateio(fs){
+  guardarContasRateio(fs);
   const st=x=>{const s2=$("#ratSt");if(s2)s2.textContent=x;toast(x)};
   if(!navigator.onLine||!sessao){st("A leitura das contas precisa de internet e login.");return}
   if(P.modalidade==="Autoconsumo local"){P.modalidade="Autoconsumo remoto";syncForm()}

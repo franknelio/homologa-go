@@ -92,7 +92,7 @@ function botaoRatQ(){const b=$("#qRatAplicar");if(!b)return;const tem=qRat.L.som
 function aplicarRatQ(){
   const L=qRat.L.filter(r=>String(r[0]||"").trim()).map(r=>[String(r[0]).trim(),r[1]||"",r[2]||"",r[3]||"",r[4]||""]);
   L.unshift([P.uc||"",P.nome||"",[P.end,P.bairro,P.cidade].filter(Boolean).join(", "),qRat.ger.pc||"",String(mediaCons(P.consumo)||"")]);
-  P.modalidade=qModSel;gravarRateio(L);if(!L.some(r=>n(r[3]))&&L.every(r=>n(r[4])))calcRateio();
+  P.modalidade=qModSel;guardarContasRateio([...$("#q_rat").files]);gravarRateio(L);if(!L.some(r=>n(r[3]))&&L.every(r=>n(r[4])))calcRateio();
   qRat={L:[["","","","",""]],ger:{pc:""},lidas:false};qModSel="";$("#q_rat").value="";$("#q_rat_n").textContent="";desenharQMod();
   toast(`Rateio colocado no projeto de ${P.nome||"cliente"}. A Guia 2 está na última página do formulário.`)}
 document.addEventListener("click",e=>{if(e.target.closest("#qRatAplicar"))aplicarRatQ()});
@@ -175,7 +175,7 @@ Regras: a conta muitas vezes NÃO está no nome do cliente, por isso não devolv
     // conferência obrigatória do que a IA leu, ao lado das fotos, antes de gerar
     if(docsLer.length){msg("Conferindo os dados lidos…");if(!(await conferirLeitura(Q,lidos,confImgs,ligLida))){msg("Geração cancelada. Corrija os documentos ou os dados e clique em Gerar projeto de novo.");return}}
     P=Q;autoStrings();plantaImg=null;
-    P._id=mesmo?ant._id:novoId();store("hgo_current",P);if(artArq){kv("put","art:"+P._id,artArq).catch(()=>{});anexoPut(P._id,"art",{tipo:"application/pdf",...artArq}).catch(()=>{})}{const id=P._id,novos=[];for(const [k,el] of [["docTit",$("#q_docTit")],["proc",$("#q_proc")],["procDoc",$("#q_procDoc")]])if(el.files[0]){novos.push([k,el.files[0]]);el.value=""}qFiles.forEach((f,i)=>novos.push(["doc"+(i+1),f]));P._anexos=mesmo?{...(ant._anexos||{})}:{};novos.forEach(([k,f])=>P._anexos[k]=f.name);Promise.all(novos.map(async([k,f])=>anexoPut(id,k,{nome:f.name,tipo:f.type,buf:await f.arrayBuffer()}))).catch(()=>{})}buildFormFresh();currentDoc="form";render();salvarProjeto(true);
+    P._id=mesmo?ant._id:novoId();store("hgo_current",P);if(artArq){kv("put","art:"+P._id,artArq).catch(()=>{});anexoPut(P._id,"art",{tipo:"application/pdf",...artArq}).catch(()=>{})}{const id=P._id,novos=[];for(const [k,el] of [["docTit",$("#q_docTit")],["proc",$("#q_proc")],["procDoc",$("#q_procDoc")]])if(el.files[0]){novos.push([k,el.files[0]]);el.value=""}qFiles.forEach((f,i)=>novos.push(["doc"+(i+1),f]));if(qModSel!=="Autoconsumo local")[...$("#q_rat").files].forEach((f,i)=>novos.push(["rat"+(i+1),f]));P._anexos=mesmo?{...(ant._anexos||{})}:{};novos.forEach(([k,f])=>P._anexos[k]=f.name);Promise.all(novos.map(async([k,f])=>anexoPut(id,k,{nome:f.name,tipo:f.type,buf:await f.arrayBuffer()}))).catch(()=>{})}buildFormFresh();currentDoc="form";render();salvarProjeto(true);
     ["i","m"].forEach(t=>{if(P[t+"Fab"]&&P[t+"Mod"])buscarInmetro(t)});
     plantaAuto(true);
     const contas=qModSel!=="Autoconsumo local"?[...$("#q_rat").files]:[];
@@ -281,7 +281,8 @@ function modeloDoArquivo(nome){
   let b=String(nome||"").replace(/\.[a-z0-9]{2,4}$/i,"").replace(/\(\d+\)/g," ").replace(/\b(datasheet|data sheet|ficha tecnica|ficha técnica|manual|copia|cópia|copy)\b/gi," ").replace(/[_]+/g," ").replace(/\s+/g," ").trim();
   const fab=MARCAS.find(m=>new RegExp("\\b"+m.replace(/ /g,"\\s*")+"\\b","i").test(b))||"";
   if(fab)b=b.replace(new RegExp("\\b"+fab.replace(/ /g,"\\s*")+"\\b","i")," ").trim();
-  const tok=b.split(" ").filter(x=>/[a-z]/i.test(x)&&/\d/.test(x)&&x.length>=5).sort((x,y)=>y.length-x.length)[0]||"";
+  // datasheet de série inteira ("ASW-3K-6K-S-G2-Series") não serve como modelo
+  const tok=b.split(" ").filter(x=>/[a-z]/i.test(x)&&/\d/.test(x)&&x.length>=5&&!/series|serie/i.test(x)&&!/\d+(\.\d+)?K[-_/]\d+(\.\d+)?K/i.test(x)).sort((x,y)=>y.length-x.length)[0]||"";
   return {fab,mod:tok.replace(/[-.]+$/,"")};
 }
 ["I","M","A"].forEach(x=>$("#q_ds"+x).addEventListener("change",e=>{const f=e.target.files[0];$(`#q_ds${x}_n`).textContent=f?f.name:"";if(!f&&x!=="A")mostraEquipAuto()}));

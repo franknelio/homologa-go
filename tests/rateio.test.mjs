@@ -60,8 +60,10 @@ test("rateio digitado depois de gerar: botão coloca no projeto aberto e a Guia 
   assert.equal(await p.isVisible("#qRatAplicar"), false);
   await p.fill("#qRatTab input[data-rc='0']", "000109852701288"); await p.fill("#qRatTab input[data-rc='3']", "100");
   assert.match(await p.textContent("#qRatAplicar"), /projeto aberto/);
+  await p.setInputFiles("#q_rat", { name: "000110136801261.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF r") });
   await p.click("#qRatAplicar");
   const r = await p.evaluate(() => { const h = BUILD.form(calc()).join(""); return [P.modalidade, /Guia 2/.test(h), /000109852701288/.test(h), /100,00 %/.test(h), document.querySelector("#qRatBox").hidden] });
   assert.deepEqual(r, ["Autoconsumo remoto", true, true, true, true]);
+  await p.waitForFunction(async () => (await anexosDoProjeto()).some(([k, a]) => k === "rat1" && a.nome === "000110136801261.pdf"), null, { timeout: 5000 });
   assert.deepEqual(erros, []);
 });

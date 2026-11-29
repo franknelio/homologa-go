@@ -218,6 +218,7 @@ if(/[?&]ponte=1/.test(location.search))setTimeout(()=>{
         let nome=null;
         if(k==="docTit"&&!tem(/^09_Documento_titular/i))nome="09_Documento_titular_RG_CNH"+ext(a.nome);
         else if(/^doc\d+$/.test(k)&&!tem(new RegExp("^09_Documento_cliente_"+k.slice(3)+"_","i")))nome=`09_Documento_cliente_${k.slice(3)}_${limpa(a.nome)}`;
+        else if(/^rat\d+$/.test(k)&&!tem(new RegExp("^07_Fatura_rateio_"+k.slice(3)+"_","i")))nome=`07_Fatura_rateio_${k.slice(3)}_${limpa(a.nome)}`;
         else if(ANEXO_ARQ[k]&&!tem(new RegExp("^"+ANEXO_ARQ[k],"i")))nome=ANEXO_ARQ[k]+ext(a.nome);
         if(!nome)continue;
         L.push({nome,tipo:a.tipo,data:Date.now(),buf:a.buf.slice(0)});
@@ -296,6 +297,7 @@ $("#bAll").addEventListener("click",async()=>{
      for(const [k,a] of lista){const blob=new Blob([a.buf],{type:a.tipo||""});
        if(k==="docTit")await gravar("09_Documento_titular_RG_CNH"+ext(a.nome),blob);
        else if(/^doc\d+$/.test(k))await gravar(`09_Documento_cliente_${k.slice(3)}_${limpa(a.nome)}`,blob);
+       else if(/^rat\d+$/.test(k))await gravar(`07_Fatura_rateio_${k.slice(3)}_${limpa(a.nome)}`,blob);
        else if(ANEXO_ARQ[k])await gravar(ANEXO_ARQ[k]+ext(a.nome),blob)}
      // sem procuração no projeto: tira da pasta uma 10_Procuracao antiga (ex. contrato gravado por engano)
      if(destino&&!lista.some(([k])=>k==="proc"))for await (const [nm,h] of destino.entries())if(/^10_Procuracao/i.test(nm)&&h.kind==="file")try{await destino.removeEntry(nm)}catch(_){}
