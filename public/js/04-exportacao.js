@@ -192,7 +192,8 @@ if(/[?&]ponte=1/.test(location.search))setTimeout(()=>{
   const falhas=[];
   async function gerados(d,ja=[]){
     // a conta (login) carrega um pouco depois da janelinha abrir; sem ela não dá para baixar o INMETRO
-    for(let i=0;i<40&&!sessao&&sb;i++)await new Promise(r=>setTimeout(r,250));
+    // espera também o próprio Supabase iniciar (na janelinha ele pode ainda estar carregando a configuração)
+    for(let i=0;i<80&&!sessao&&(sb||!modoLocal);i++)await new Promise(r=>setTimeout(r,250));
     const tem=re=>ja.some(x=>re.test(x.nome));
     const L=[],add=async(nome,blob)=>{L.push({nome,tipo:blob.type||"application/pdf",data:Date.now(),buf:await blob.arrayBuffer()});if(d)try{const w=await (await d.getFileHandle(nome,{create:true})).createWritable();await w.write(blob);await w.close()}catch(e){}};
     for(const x of activeDocs()){if(tem(new RegExp("^"+NAMES[x.id],"i")))continue;st(`Gerando ${x.short}…`);try{await add(`${NAMES[x.id]}.pdf`,await docPdfBlob(x.id,c))}catch(e){}}
@@ -202,12 +203,15 @@ if(/[?&]ponte=1/.test(location.search))setTimeout(()=>{
     return L;
   }
   async function arquivos(pedir){
-    const h=await idb("get").catch(()=>null);let d=null;
+    let h=await idb("get").catch(()=>null),d=null;
+    // nenhuma pasta guardada neste navegador: segue gerando tudo na hora, mas avisa
+    if(!h&&podePasta)falhas.push("nenhuma pasta de clientes guardada neste navegador (no HomologaGO, clique em Pasta e escolha a HOMOLOGA-CITY); os arquivos foram gerados agora");
     if(h){let perm=await h.queryPermission({mode:"readwrite"});
       if(perm!=="granted"&&pedir)try{perm=await h.requestPermission({mode:"readwrite"})}catch(e){}
       // sem a permissão da pasta (o Edge pede de novo depois de reiniciar) mostra o botão "Liberar a pasta": sem ela faltariam arquivos da pasta
       if(perm!=="granted"&&!pedir)return null;
-      if(perm==="granted")d=await h.getDirectoryHandle(cli,{create:true}).catch(()=>null)}
+      if(perm==="granted")d=await h.getDirectoryHandle(cli,{create:true}).catch(()=>null);
+      if(!d)falhas.push(perm==="granted"?"não consegui abrir a pasta "+cli:"a pasta "+h.name+" não foi liberada (clique em Permitir)")}
     const L=[];
     if(d)for await(const e of d.values())if(e.kind==="file"){const f=await e.getFile();L.push({nome:f.name,tipo:f.type,data:f.lastModified,buf:await f.arrayBuffer()})}
     // o que faltar na pasta (documentos, relatório INMETRO, datasheets) é gerado ou baixado agora
@@ -237,8 +241,9 @@ if(/[?&]ponte=1/.test(location.search))setTimeout(()=>{
     return L;
   }
   async function enviar(pedir){
+    falhas.length=0;
     if(sb){try{const {data:u}=await sb.auth.getUser();const rt=u&&u.user&&u.user.user_metadata&&u.user.user_metadata.rt;if(rt)store("hgo_rt",{...(load("hgo_rt")||{}),...Object.fromEntries(Object.entries(rt).filter(([k,v])=>v))})}catch(e){}}
-    const L=await arquivos(pedir);if(!L){$("#pbt").hidden=false;st("Clique no botão para liberar a pasta "+cli+":");return}
+    const L=await arquivos(pedir);if(!L){$("#pbt").hidden=false;try{window.focus()}catch(e){}st("Clique no botão para liberar a pasta "+cli+":");return}
     const doc=String(P.doc||"").replace(/\D/g,"");
     const dados={tipo:"hgo-dados",nome:P.nome||"",doc,pj:doc.length>11,tel:P.tel||P.rtTel||"",cel:P.tel||P.rtTel||"",rtNome:P.rtNome||"",rtReg:P.rtReg||"",rtCpf:String(P.rtCpf||(load("hgo_rt")||{}).rtCpf||"").replace(/\D/g,""),rtEmail:EMAIL_EQ,rtTel:P.rtTel||"",
       disj:String(n(P.disj)||c.disjCA||""),email:EMAIL_EQ,mini:c.pinst>75,modalidade:P.modalidade||"",arquivos:L,falhas};

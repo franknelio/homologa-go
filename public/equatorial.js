@@ -76,6 +76,9 @@
       const fn = (e) => { if (e.origin === APP && e.data && e.data.tipo === "hgo-dados") { clearInterval(iv); removeEventListener("message", fn); ok(e.data) } };
       addEventListener("message", fn);
       setTimeout(() => { clearInterval(iv); ok(null) }, 180000);
+      // a janelinha pode estar esperando o clique para liberar a pasta (o Edge pede de novo depois de reiniciar)
+      const dica = setTimeout(() => { log("Se a janelinha do HomologaGO mostrar o bot\u00e3o \"Liberar a pasta\", clique nele e em Permitir.", "#b45309"); try { w.focus() } catch (e) {} }, 5000);
+      addEventListener("message", (e) => { if (e.origin === APP && e.data && e.data.tipo === "hgo-dados") clearTimeout(dica) });
     });
     if (!D) { log("N\u00e3o recebi os dados do HomologaGO. Abra o projeto do cliente no app e tente de novo (se a janelinha pedir, clique em \"Liberar a pasta\").", "#c00"); return fim() }
     log("\u2713 " + D.nome + " \u00b7 " + D.arquivos.length + " arquivos da pasta do cliente");
