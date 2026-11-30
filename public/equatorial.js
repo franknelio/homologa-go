@@ -224,6 +224,10 @@
     if (!docCli()) avisos.push("Documento do titular (RG/CNH) n\u00e3o est\u00e1 na pasta do cliente: no HomologaGO, anexe em \"RG/CNH do titular\" com o projeto aberto e clique no favorito de novo.");
 
     for (const a of avisos) log("\u26a0 " + a, "#b45309");
+    // campo obrigatorio sem arquivo tambem impede o envio
+    const faltando = avisos.filter((t) => /^N\u00e3o achei na pasta o arquivo/.test(t));
+    for (const t of faltando) falhou.push(t.replace(/^N\u00e3o achei na pasta o arquivo para /, "sem arquivo para "));
+    for (const t of D.falhas || []) log("\u26a0 HomologaGO: " + t, "#c00");
     if (falhou.length) {
       // destaca na pagina o(s) campo(s) que nao subiram e mostra uma faixa vermelha fixa no topo
       for (const i of campoFalho) { const box = i.closest("div") || i; box.style.outline = "3px solid #c00"; box.style.background = "#fee" }

@@ -114,7 +114,9 @@ test("CRM → projeto → Gerar todos → Preencher Equatorial, tudo sozinho", {
   await eq.addScriptTag({ url: APP + "/equatorial.js?" + Date.now() });
   await eq.waitForSelector("#hgoPainelEq button:has-text('Sim, preencher')", { timeout: 90000 });
   await eq.click("#hgoPainelEq button:has-text('Sim, preencher')");
-  await eq.waitForFunction(() => /marque "Não sou um robô"/.test(document.querySelector("#hgoEqLog")?.textContent || ""), null, { timeout: 60000 });
+  await eq.waitForFunction(() => /NÃO ENVIE AINDA/.test(document.querySelector("#hgoEqLog")?.textContent || ""), null, { timeout: 60000 });
+  // sem TRT ainda neste teste: o campo obrigatório ART/TRT fica vazio e o favorito manda NÃO enviar
+  assert.match(await eq.evaluate(() => document.querySelector("#hgoFaixa")?.textContent || ""), /sem arquivo para "ART\/TRT/);
   const r = await eq.evaluate(() => {
     const f = (id) => [...document.getElementById(id).files].map((x) => x.name).join("+");
     return { rtMail: rMail.value, nome: tNome.value, cpf: tCpf.value, rt: rNome.value, disj: disj.value, mail: eMail.value,
@@ -127,7 +129,7 @@ test("CRM → projeto → Gerar todos → Preencher Equatorial, tudo sozinho", {
   assert.equal(r.ensaio, "08_INMETRO_inversor_000774_2026.pdf", "2a tentativa sobe com nome limpo");
   assert.match(r.log, /Tentativa 1 falhou/);
   assert.equal(r.enviado, false);
-  assert.match(r.log, /Todos os \d+ anexos confirmados pelo portal/); assert.doesNotMatch(r.log, /NÃO SUBIU/);
+  assert.match(r.log, /Anexado e confirmado pelo portal: 08_INMETRO_inversor/); assert.doesNotMatch(r.log, /NÃO SUBIU/);
   for (const id of ["fTit", "fForm", "fMemo", "fUnif", "fBlocos", "fEnsaio"]) assert.ok(r.subiu.includes("image-" + id), "portal não recebeu " + id);
   assert.deepEqual(r.cpfs.map((c) => c.replace(/\D/g, "")), ["70152881174", "00494710152"], "CPF com contrato: fecha o aviso e tenta o alternativo");
   assert.equal(r.entrou, false, "não pode clicar em ENTRAR (leva para o login da Agência Web)");

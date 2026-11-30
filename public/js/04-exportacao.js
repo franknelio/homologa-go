@@ -205,6 +205,8 @@ if(/[?&]ponte=1/.test(location.search))setTimeout(()=>{
     const h=await idb("get").catch(()=>null);let d=null;
     if(h){let perm=await h.queryPermission({mode:"readwrite"});
       if(perm!=="granted"&&pedir)try{perm=await h.requestPermission({mode:"readwrite"})}catch(e){}
+      // sem a permissão da pasta (o Edge pede de novo depois de reiniciar) mostra o botão "Liberar a pasta": sem ela faltariam arquivos da pasta
+      if(perm!=="granted"&&!pedir)return null;
       if(perm==="granted")d=await h.getDirectoryHandle(cli,{create:true}).catch(()=>null)}
     const L=[];
     if(d)for await(const e of d.values())if(e.kind==="file"){const f=await e.getFile();L.push({nome:f.name,tipo:f.type,data:f.lastModified,buf:await f.arrayBuffer()})}
@@ -239,7 +241,7 @@ if(/[?&]ponte=1/.test(location.search))setTimeout(()=>{
     const L=await arquivos(pedir);if(!L){$("#pbt").hidden=false;st("Clique no botão para liberar a pasta "+cli+":");return}
     const doc=String(P.doc||"").replace(/\D/g,"");
     const dados={tipo:"hgo-dados",nome:P.nome||"",doc,pj:doc.length>11,tel:P.tel||P.rtTel||"",cel:P.tel||P.rtTel||"",rtNome:P.rtNome||"",rtReg:P.rtReg||"",rtCpf:String(P.rtCpf||(load("hgo_rt")||{}).rtCpf||"").replace(/\D/g,""),rtEmail:EMAIL_EQ,rtTel:P.rtTel||"",
-      disj:String(n(P.disj)||c.disjCA||""),email:EMAIL_EQ,mini:c.pinst>75,modalidade:P.modalidade||"",arquivos:L};
+      disj:String(n(P.disj)||c.disjCA||""),email:EMAIL_EQ,mini:c.pinst>75,modalidade:P.modalidade||"",arquivos:L,falhas};
     pedido.source.postMessage(dados,pedido.origin);
     $("#pbt").hidden=true;st(`✓ Enviados os dados e ${L.length} arquivos.${falhas.length?" Atenção: "+falhas.join("; ")+".":" Pode fechar esta janela."}`);if(!falhas.length)setTimeout(()=>window.close(),4000);
   }

@@ -3,12 +3,16 @@
 let sb=null,sessao=null,modoLocal=false;
 // PDF oficial do registro INMETRO, guardado no aparelho para não baixar de novo
 async function pdfInmetro(reg){
+  // ordem: aparelho -> pasta "Certificados INMETRO" -> conta (Storage) -> site do INMETRO; o que achar fica guardado no aparelho e na conta
   const k="inm:"+reg,salvo=await kv("get",k).catch(()=>null);if(salvo instanceof Blob&&salvo.size)return salvo;
-  const naPasta=typeof certNaPasta==="function"?await certNaPasta(reg).catch(()=>null):null;if(naPasta&&naPasta.size)return naPasta;
+  const path=sessao?`${sessao.user.id}/inmetro/${reg.replace("/","-")}.pdf`:"";
+  const guarda=(blob,naConta)=>{kv("put",k,blob).catch(()=>{});if(!naConta&&sb&&path&&navigator.onLine)sb.storage.from("anexos").upload(path,blob,{upsert:true,contentType:"application/pdf"}).then(()=>{},()=>{});return blob};
+  const naPasta=typeof certNaPasta==="function"?await certNaPasta(reg).catch(()=>null):null;if(naPasta&&naPasta.size)return guarda(naPasta);
+  if(sb&&path){try{const {data}=await sb.storage.from("anexos").download(path);if(data&&data.size)return guarda(new Blob([data],{type:"application/pdf"}),true)}catch(e){}}
   if(!sessao)throw new Error("entre na sua conta para baixar");
   const r=await fetch(`api/inmetro?pdf=${encodeURIComponent(reg)}`,{headers:{authorization:"Bearer "+sessao.access_token}});
   if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||"erro "+r.status);
-  const blob=await r.blob();kv("put",k,blob).catch(()=>{});return blob;
+  return guarda(await r.blob());
 }
 function projects(){return load("hgo_projects")||{}}
 const novoId=()=>(crypto.randomUUID?crypto.randomUUID():"p"+Date.now());
