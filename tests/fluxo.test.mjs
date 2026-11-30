@@ -41,7 +41,10 @@ const PORTAL = `<!doctype html><html><head><meta charset=utf-8></head><body>
 <script>
 env1.onclick=()=>{if(!lgpd.checked){alert('Aceite os termos');return}if((window.__recusa||[]).includes(cpf.value.replace(/\\D/g,''))){window.__cpfs=(window.__cpfs||[]).concat(cpf.value);alert('Existem débitos em aberto');return}if(cpf.value.replace(/\\D/g,'').length===11){window.__cpfs=(window.__cpfs||[]).concat(cpf.value);if(cpf.value.replace(/\\D/g,'')==='70152881174'){mc.hidden=false;return}p1.hidden=true;p2.hidden=false}};
 entrar.onclick=()=>{window.__entrou=true};
-micro.onclick=()=>{p2.hidden=true;p3.hidden=false};pf.onclick=()=>{p3.hidden=true;p4.hidden=false};
+micro.onclick=()=>{p2.hidden=true;p3.hidden=false};
+// como o portal real: cada arquivo sobe na hora (ajax) e volta um input escondido image-*; o memorial falha na 1a vez
+let falhaMemo=1;document.addEventListener('change',e=>{const i=e.target;if(i.type!=='file'||!i.files.length)return;setTimeout(()=>{if(i.id==='fMemo'&&falhaMemo){falhaMemo=0;i.value='';alert('Um de seus uploads nao foi efetuado com sucesso');return}
+  let h=document.querySelector('input[name="image-'+i.id+'"]');if(!h){h=document.createElement('input');h.type='hidden';h.name='image-'+i.id;document.body.appendChild(h)}h.value='https://x/'+i.files[0].name},250)});pf.onclick=()=>{p3.hidden=true;p4.hidden=false};
 </script></body></html>`;
 
 test("CRM → projeto → Gerar todos → Preencher Equatorial, tudo sozinho", { timeout: 240000 }, async () => {
@@ -116,13 +119,15 @@ test("CRM → projeto → Gerar todos → Preencher Equatorial, tudo sozinho", {
     const f = (id) => [...document.getElementById(id).files].map((x) => x.name).join("+");
     return { rtMail: rMail.value, nome: tNome.value, cpf: tCpf.value, rt: rNome.value, disj: disj.value, mail: eMail.value,
       tit: f("fTit"), proc: f("fProc"), procDoc: f("fProcDoc"), form: f("fForm"), memo: f("fMemo"), unif: f("fUnif"), blocos: f("fBlocos"), ensaio: f("fEnsaio"),
-      cpfs: window.__cpfs, entrou: !!window.__entrou, avisos: [...document.querySelectorAll("#hgoEqLog div")].map((d) => d.textContent).filter((t) => /^⚠/.test(t)), enviado: !!window.__enviado };
+      cpfs: window.__cpfs, entrou: !!window.__entrou, log: document.querySelector("#hgoEqLog").textContent, subiu: [...document.querySelectorAll('input[name^="image-"]')].map((h) => h.name).sort(), avisos: [...document.querySelectorAll("#hgoEqLog div")].map((d) => d.textContent).filter((t) => /^⚠/.test(t)), enviado: !!window.__enviado };
   });
   assert.equal(r.nome, "LETICIA RODRIGUES DA SILVA"); assert.equal(r.cpf, "70152881174"); assert.equal(r.rt, "FRANKNELIO APARECIDO ALVES SILVA"); assert.ok(+r.disj >= 40); assert.equal(r.mail, "solarcityprojetos@gmail.com"); assert.equal(r.rtMail, "solarcityprojetos@gmail.com");
   assert.equal(r.tit, "09_Documento_titular_RG_CNH.jpeg"); assert.equal(r.proc, "10_Procuracao.pdf");
   assert.equal(r.form, "01_Formulario_Solicitacao.pdf"); assert.equal(r.memo, "02_Memorial_Descritivo.pdf"); assert.equal(r.unif, "03_Diagrama_Unifilar.pdf"); assert.equal(r.blocos, "04_Diagrama_de_Blocos.pdf");
   assert.equal(r.ensaio, "08_INMETRO_inversor_000774-2026.pdf");
   assert.equal(r.enviado, false);
+  assert.match(r.log, /Todos os \d+ anexos confirmados pelo portal/); assert.doesNotMatch(r.log, /NÃO SUBIU/);
+  for (const id of ["fTit", "fForm", "fMemo", "fUnif", "fBlocos", "fEnsaio"]) assert.ok(r.subiu.includes("image-" + id), "portal não recebeu " + id);
   assert.deepEqual(r.cpfs.map((c) => c.replace(/\D/g, "")), ["70152881174", "00494710152"], "CPF com contrato: fecha o aviso e tenta o alternativo");
   assert.equal(r.entrou, false, "não pode clicar em ENTRAR (leva para o login da Agência Web)");
   assert.deepEqual(r.avisos.filter((a) => !/ART\/TRT/.test(a)), [], "avisos inesperados no portal");

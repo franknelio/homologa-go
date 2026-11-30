@@ -184,25 +184,46 @@
     ];
     const faturasRat = () => (D.modalidade && !/local/i.test(D.modalidade) ? arq.filter((a) => /^07_fatura_rateio/.test(a.n)) : []);
     const listaMulti = () => [...document.querySelectorAll("input[type=file]")].some((i) => i.multiple && /lista de unidades consumidoras/.test(norm(rotulo(i))));
-    const anexados = [];
+    const anexados = [], falhou = [];
+    // confirmacao do portal: inputs escondidos image-* com o endereco do arquivo que ele guardou
+    const uploads = () => [...document.querySelectorAll("input[type=hidden][name^=image-]")].map((i) => i.name + "=" + i.value).join("|");
+    // avisos do portal durante o envio (alert ou janela de erro) sao capturados, sem travar a pagina
+    let ultimoAviso = ""; const alertaOrig2 = window.alert; window.alert = (m) => { ultimoAviso = String(m || "upload recusado") };
+    const avisoErro = () => [...document.querySelectorAll(".jconfirm-content,.swal2-html-container")].filter(vis).map((e) => e.textContent.trim()).find((t) => /upload|arquivo|tente|erro/i.test(t)) || "";
+    const fechaAvisoPortal = () => { const b = [...document.querySelectorAll(".jconfirm-buttons button,.swal2-confirm")].filter(vis)[0]; if (b) b.click() };
+    const vigia = setInterval(() => { const t = avisoErro(); if (t) ultimoAviso = t }, 400);
     for (const inp of [...document.querySelectorAll("input[type=file]")].filter((i) => vis(i) || vis(i.parentElement))) {
       const r = norm(rotulo(inp)), m = mapa.find(([re]) => re.test(r));
       if (!m) continue;
       const lista = m[1](inp.multiple).filter(Boolean);
       if (!lista.length) { if (/\*/.test(rotulo(inp)) && !/identificacao do titular/.test(r)) avisos.push("N\u00e3o achei na pasta o arquivo para \"" + rotulo(inp).replace(/\s+/g, " ").trim().slice(0, 70) + "\""); continue }
-      try {
-        const dt = new DataTransfer();
-        for (const a of lista) dt.items.add(new File([a.buf], a.nome, { type: a.tipo || (/\.pdf$/i.test(a.nome) ? "application/pdf" : "") }));
-        inp.files = dt.files;
-        inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true }));
-        anexados.push(lista.map((a) => a.nome).join(" + "));
-      } catch (e) { avisos.push("N\u00e3o consegui anexar em \"" + r.slice(0, 50) + "\": " + e.message) }
+      // o portal sobe cada arquivo na hora (ajax) e so vale o que voltou como input escondido "image-...":
+      // anexa um por vez, espera a confirmacao do portal e tenta de novo se falhar
+      const nomes = lista.map((a) => a.nome).join(" + "), rot = rotulo(inp).replace(/\s+/g, " ").replace(/\*/g, "").trim().slice(0, 60);
+      let ok = false, msgPortal = "";
+      for (let tentativa = 1; tentativa <= 3 && !ok; tentativa++) {
+        try {
+          const antes = uploads();
+          const dt = new DataTransfer();
+          for (const a of lista) dt.items.add(new File([a.buf], a.nome, { type: a.tipo || (/\.pdf$/i.test(a.nome) ? "application/pdf" : "") }));
+          ultimoAviso = ""; inp.files = dt.files;
+          inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true }));
+          log("\u23f3 Enviando ao portal: " + nomes + (tentativa > 1 ? " (tentativa " + tentativa + ")" : "") + "\u2026");
+          const res = await espera(() => (uploads() !== antes ? "ok" : ultimoAviso || !inp.value ? "erro" : ""), 90000);
+          ok = res === "ok";
+          if (!ok) { msgPortal = ultimoAviso || (res ? "o portal recusou o arquivo" : "o portal n\u00e3o confirmou o envio em 90 s"); fechaAvisoPortal(); await dorme(1500) }
+        } catch (e) { msgPortal = e.message }
+      }
+      if (ok) anexados.push(nomes); else falhou.push(rot + ": " + nomes + " (" + msgPortal + ")");
     }
-    for (const a of anexados) log("\ud83d\udcce " + a);
+    window.alert = alertaOrig2; clearInterval(vigia);
+    for (const a of anexados) log("\u2705 Anexado e confirmado pelo portal: " + a);
+    for (const x of falhou) log("\u274c N\u00c3O SUBIU: " + x, "#c00");
     if (!docCli()) avisos.push("Documento do titular (RG/CNH) n\u00e3o est\u00e1 na pasta do cliente: no HomologaGO, anexe em \"RG/CNH do titular\" com o projeto aberto e clique no favorito de novo.");
 
     for (const a of avisos) log("\u26a0 " + a, "#b45309");
-    log("Confira a p\u00e1gina, marque \"N\u00e3o sou um rob\u00f4\" e clique em Enviar.", "#FF2D87");
+    if (falhou.length) log("N\u00c3O ENVIE AINDA: " + falhou.length + " arquivo(s) n\u00e3o subiram para o portal (veja acima). Clique no favorito de novo para tentar, ou anexe esse(s) arquivo(s) \u00e0 m\u00e3o no campo indicado.", "#c00");
+    else log("\u2705 Todos os " + anexados.length + " anexos confirmados pelo portal. Confira a p\u00e1gina, marque \"N\u00e3o sou um rob\u00f4\" e clique em Enviar.", "#FF2D87");
     const env = [...document.querySelectorAll("button,input[type=submit]")].filter(vis).pop(); if (env) env.scrollIntoView({ block: "center" });
   } catch (e) {
     log("Erro: " + (e && e.message || e) + ". Me mande um print deste quadro.", "#c00");
