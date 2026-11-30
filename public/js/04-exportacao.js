@@ -4,6 +4,7 @@
 // um valor informado menor ou fora da lista (ex. 60 A) sobe para o próximo
 function disjPadrao(v){v=n(v);return v?(BRK_UC.find(b=>b>=v)||v):v}
 function render(){
+  if(typeof corrigeModelos==="function"&&corrigeModelos())setTimeout(()=>{syncForm();store("hgo_current",P)},0);
   // projeto sem CEP (chegou do CRM, da entrada rápida ou foi aberto): busca uma vez por endereço
   if(typeof cepAuto==="function"&&!String(P.cep||"").replace(/\D/g,"")&&P.cidade&&P.end){const k=[P._id,P.cidade,P.end].join("|");if(render._cep!==k){render._cep=k;setTimeout(()=>cepAuto().catch(()=>{}),300)}}
   if(document.activeElement?.id!=="f_disj"&&(n(P.iP)||n(P.disj))){const d=Math.max(disjPadrao(P.disj)||0,calc().disjCAcalc);if(d!==n(P.disj)){P.disj=d;const e=$("#f_disj");if(e)e.value=d}}
@@ -272,6 +273,7 @@ $("#bAll").addEventListener("click",async()=>{
   // libera a pasta logo no clique (o navegador só pergunta com o clique "fresco", antes dos avisos)
   let baseCli=null;
   if(podePasta){try{baseCli=await pastaBase()}catch(e){if(e.name==="AbortError"){toast("Nenhuma pasta escolhida.");return}}}
+  if(corrigeModelos())syncForm();
   // sem CEP: procura pelo endereço antes de gerar
   await cepAuto().catch(()=>{});
   // registro INMETRO faltando: busca sozinho antes de acusar a divergência

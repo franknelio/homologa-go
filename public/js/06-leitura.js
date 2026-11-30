@@ -266,8 +266,9 @@ async function lerDatasheet(t,file,pot){
   }
   // a IA às vezes não acha o modelo (datasheet de uma série inteira) ou corta a marca ("DEY"):
   // completa pelo nome do arquivo e pela lista de marcas conhecidas, para a busca no INMETRO funcionar
-  const arq=modeloDoArquivo(file&&file.name);
+  const arq=modeloDoArquivo(file&&file.name,pot||out[t+"P"]);
   if(!String(out[t+"Mod"]||"").trim()&&arq.mod)out[t+"Mod"]=arq.mod;
+  if(/x{2,3}/i.test(out[t+"Mod"]||""))out[t+"Mod"]=modeloComPotencia(out[t+"Mod"],pot||out[t+"P"]);
   const fab=marcaConhecida(out[t+"Fab"])||arq.fab||marcaPeloModelo(out[t+"Mod"]);if(fab)out[t+"Fab"]=fab;
   return out;
 }
@@ -276,13 +277,19 @@ function marcaConhecida(x){const a=String(x||"").normalize("NFD").replace(/[\u03
   const m=MARCAS.find(b=>b.replace(/[^a-z0-9]/gi,"").toLowerCase()===a)||MARCAS.find(b=>b.replace(/[^a-z0-9]/gi,"").toLowerCase().startsWith(a))||MARCAS.find(b=>a.startsWith(b.replace(/[^a-z0-9]/gi,"").toLowerCase()));return m||""}
 // séries com prefixo conhecido de um fabricante só
 function marcaPeloModelo(m){m=String(m||"").toUpperCase();return /^SUN-[\d.\/]+K-/.test(m)?"Deye":/^(MIN|MIC|MOD|MID|MAC|MAX) ?\d/.test(m)?"Growatt":/^S\d-GR/.test(m)?"Solis":/^SG\d/.test(m)?"Sungrow":/^SUN2000/.test(m)?"Huawei":""}
-function modeloDoArquivo(nome){
-  let b=String(nome||"").replace(/\.[a-z0-9]{2,4}$/i,"").replace(/\(\d+\)/g," ").replace(/\b(datasheet|data sheet|ficha tecnica|ficha técnica|manual|copia|cópia|copy)\b/gi," ").replace(/[_]+/g," ").replace(/\s+/g," ").trim();
+// datasheet de família ("RIOxxxW-120BIF"): troca o xxx pela potência do projeto
+function modeloComPotencia(m,pot){m=String(m||"");const p=Math.round(+String(pot||"").replace(",","."));if(/x{2,3}/i.test(m)&&p>0)m=m.replace(/x{2,3}/i,String(p));return /[a-z]/.test(m)&&/\d/.test(m)?m.toUpperCase():m}
+// modelo que veio do nome do arquivo ("TSUNrioxxxw-120bif-2278-datasheeta580-600a"): corrige para o modelo de verdade
+function corrigeModelos(){let mudou=false;for(const t of ["i","m"]){const m=String(P[t+"Mod"]||"");if(/x{2,3}|datasheet|ficha/i.test(m)){const a=modeloDoArquivo(m+".pdf",P[t+"P"]);if(a.mod&&a.mod!==m){P[t+"Mod"]=a.mod;if(/x{2,3}|datasheet/i.test(String(P[t+"Reg"]||"")))P[t+"Reg"]="";mudou=true}}}return mudou}
+function modeloDoArquivo(nome,pot){
+  let b=String(nome||"").replace(/\.[a-z0-9]{2,4}$/i,"").replace(/[-_ ]*(datasheet|data-sheet|ficha).*$/i,"").replace(/\(\d+\)/g," ").replace(/\b(datasheet|data sheet|ficha tecnica|ficha técnica|manual|copia|cópia|copy)\b/gi," ").replace(/[_]+/g," ").replace(/\s+/g," ").trim();
+  // marca colada no modelo ("TSUNrioxxxw-120bif"): separa
+  {const g=MARCAS.find(m=>new RegExp("^"+m.replace(/ /g,"\\s*")+"(?=[a-z])","i").test(b)&&!new RegExp("^"+m.replace(/ /g,"\\s*")+"\\b","i").test(b));if(g)b=b.replace(new RegExp("^("+g.replace(/ /g,"\\s*")+")","i"),"$1 ")}
   const fab=MARCAS.find(m=>new RegExp("\\b"+m.replace(/ /g,"\\s*")+"\\b","i").test(b))||"";
   if(fab)b=b.replace(new RegExp("\\b"+fab.replace(/ /g,"\\s*")+"\\b","i")," ").trim();
   // datasheet de série inteira ("ASW-3K-6K-S-G2-Series") não serve como modelo
   const tok=b.split(" ").filter(x=>/[a-z]/i.test(x)&&/\d/.test(x)&&x.length>=5&&!/series|serie/i.test(x)&&!/\d+(\.\d+)?K[-_/]\d+(\.\d+)?K/i.test(x)).sort((x,y)=>y.length-x.length)[0]||"";
-  return {fab,mod:tok.replace(/[-.]+$/,"")};
+  return {fab,mod:modeloComPotencia(tok.replace(/[-.]+$/,""),pot)};
 }
 ["I","M","A"].forEach(x=>$("#q_ds"+x).addEventListener("change",e=>{const f=e.target.files[0];$(`#q_ds${x}_n`).textContent=f?f.name:"";if(!f&&x!=="A")mostraEquipAuto()}));
 // entrada rápida: mostra ao lado do botão o datasheet guardado ou o equipamento da biblioteca que será usado
