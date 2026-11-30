@@ -270,6 +270,8 @@ $("#bAll").addEventListener("click",async()=>{
   // libera a pasta logo no clique (o navegador só pergunta com o clique "fresco", antes dos avisos)
   let baseCli=null;
   if(podePasta){try{baseCli=await pastaBase()}catch(e){if(e.name==="AbortError"){toast("Nenhuma pasta escolhida.");return}}}
+  // sem CEP: procura pelo endereço antes de gerar
+  await cepAuto().catch(()=>{});
   // registro INMETRO faltando: busca sozinho antes de acusar a divergência
   for(const t of ["i","m"]){const f=marcaConhecida(P[t+"Fab"]);if(f&&f!==P[t+"Fab"]){P[t+"Fab"]=f;syncForm()}
     if(!String(P[t+"Reg"]||"").trim()&&P[t+"Fab"]&&(P[t+"Mod"]||n(P[t+"P"]))){toast(`Buscando o registro INMETRO do ${t==="i"?"inversor":"módulo"}…`);await buscarInmetro(t).catch(()=>{})}}

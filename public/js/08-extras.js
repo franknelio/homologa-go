@@ -199,3 +199,25 @@ async function imagemSatelite(lat,lon,z=19,W=1024,H=704){
 }
 document.addEventListener("click",e=>{if(e.target.closest("#bLoc"))buscarLocal()});
 document.addEventListener("change",e=>{if(e.target.dataset&&e.target.dataset.k==="loc"&&e.target.value.trim())buscarLocal()});
+/* ---------------- CEP pelo endereço ---------------- */
+// a conta nem sempre traz o CEP: procura no ViaCEP pela cidade + nome da rua e escolhe o do bairro do projeto
+const semAcCep=x=>String(x||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/^(SETOR|ST|BAIRRO|JARDIM|JD|VILA|VL|PARQUE|PQ|RESIDENCIAL|RES)\.?\s+/,"").replace(/\bCENTRAL\b/,"CENTRO").trim();
+function termosRua(end){
+  const rua=String(end||"").split(",")[0].replace(/^\s*(RUA|R|AVENIDA|AV|ALAMEDA|AL|TRAVESSA|TV|RODOVIA|ROD|ESTRADA|EST|PRACA|PC)\.?\s+/i,"").replace(/\b(Q|QD|QUADRA|L|LT|LOTE|N|NO)\b\.?\s*\d*/gi," ").replace(/^(S|STA|STO)\.?\s+/i,m=>({S:"SAO ",STA:"SANTA ",STO:"SANTO "})[m.replace(/[.\s]/g,"").toUpperCase()]).replace(/\s+/g," ").trim();
+  return [rua,...rua.split(" ").filter(p=>p.length>=4).sort((a,b)=>b.length-a.length)].filter((t,i,a)=>t.length>=3&&a.indexOf(t)===i);
+}
+async function cepPorEndereco(uf,cidade,end,bairro){
+  for(const t of termosRua(end)){
+    try{const r=await fetch(`https://viacep.com.br/ws/${encodeURIComponent(uf||"GO")}/${encodeURIComponent(cidade)}/${encodeURIComponent(t)}/json/`);const L=r.ok?await r.json():[];
+      if(Array.isArray(L)&&L.length){const b=semAcCep(bairro);return L.find(x=>semAcCep(x.bairro)===b)||L.find(x=>b&&(semAcCep(x.bairro).includes(b)||b.includes(semAcCep(x.bairro))))||L[0]}}catch(e){}
+  }
+  return null;
+}
+async function cepAuto(){
+  if(String(P.cep||"").replace(/\D/g,"").length===8||!P.cidade||!P.end||!navigator.onLine)return false;
+  const id=P._id,e=await cepPorEndereco(P.uf,P.cidade,P.end,P.bairro);
+  if(!e||P._id!==id||String(P.cep||"").replace(/\D/g,"").length===8)return false;
+  P.cep=e.cep;store("hgo_current",P);syncForm();render();toast(`CEP ${e.cep} preenchido pelo endereço (${e.logradouro}, ${e.bairro}). Confira.`);
+  if(typeof salvarProjeto==="function"&&P.nome)salvarProjeto(true).catch(()=>{});
+  return true;
+}

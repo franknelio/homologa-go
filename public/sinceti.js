@@ -100,6 +100,18 @@
     // cidade costuma vir do CEP; se ficou vazia, escolhe pelo nome no select (select2)
     const ci = dc.getElementById("CIDADE") || dc.querySelector("select[id*=CIDADE],select[name*=CIDADE]");
     if (ci && !ci.value && D.cidade) { const alvo = D.cidade.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase(); const o = [...ci.options].find((o) => o.text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase() === alvo); if (o) { ci.value = o.value; disp(ci, "change") } }
+    // select2 que busca a cidade digitando (sem op\u00e7\u00f5es prontas): abre, digita e escolhe
+    if (ci && !ci.value && D.cidade && J && J.fn.select2) {
+      const nz = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+      try {
+        J(ci).select2("open");
+        const inp = await espera(() => dc.querySelector(".select2-drop-active .select2-input") || dc.querySelector(".select2-search input"), 4000);
+        if (inp) { inp.value = D.cidade; J(inp).trigger("keyup-change"); disp(inp, "input", "keyup") }
+        const li = await espera(() => { const L = [...dc.querySelectorAll(".select2-results li.select2-result-selectable,.select2-results__option")]; return L.find((x) => nz(x.textContent) === nz(D.cidade) || nz(x.textContent).startsWith(nz(D.cidade) + " ") || nz(x.textContent).startsWith(nz(D.cidade) + "-") || nz(x.textContent).startsWith(nz(D.cidade) + "/")) || L.find((x) => nz(x.textContent).includes(nz(D.cidade))) }, 8000);
+        if (li) { for (const t of ["mousedown", "mouseup", "click"]) li.dispatchEvent(new W.MouseEvent(t, { bubbles: true })) } else { J(ci).select2("close"); avisos.push("Cadastro do contratante: escolha a cidade " + D.cidade + " no campo Cidade") }
+        await dorme(600);
+      } catch (e) {}
+    }
     await dorme(500);
     const cad = [...dc.querySelectorAll("button,input[type=button],input[type=submit],a")].filter(vis).find((b) => /^\s*cadastrar\s*$/i.test(b.textContent || b.value || ""));
     if (!cad) { window.__hgoErroCad = "n\u00e3o achei o bot\u00e3o Cadastrar da janela"; return false }
@@ -151,6 +163,20 @@
     const D = JSON.parse(m[1]);
     if (!(await pergunta("Preencher a TRT do cliente " + D.nome + "?"))) { log("Cancelado: abra o projeto certo no HomologaGO e clique no favorito de novo.", "#c00"); return fim() }
     log("Cliente: " + D.nome);
+    // sem CEP no projeto (a conta nem sempre traz): procura no ViaCEP pela cidade + rua e escolhe o do bairro
+    if (!String(D.cep || "").replace(/\D/g, "") && D.cidade) {
+      const sa = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/^(SETOR|ST|BAIRRO|JARDIM|JD|VILA|VL|PARQUE|PQ|RESIDENCIAL|RES)\.?\s+/, "").replace(/\bCENTRAL\b/, "CENTRO").trim();
+      const rua = String(D.logradouro || "").split(",")[0].replace(/\b(Q|QD|QUADRA|L|LT|LOTE|N|NO)\b\.?\s*\d*/gi, " ").replace(/^(S|STA|STO)\.?\s+/i, (m) => ({ S: "SAO ", STA: "SANTA ", STO: "SANTO " })[m.replace(/[.\s]/g, "").toUpperCase()]).replace(/\s+/g, " ").trim();
+      const termos = [rua, ...rua.split(" ").filter((p) => p.length >= 4).sort((a, b) => b.length - a.length)].filter((t, i, a) => t.length >= 3 && a.indexOf(t) === i);
+      for (const t of termos) {
+        try {
+          const r = await fetch("https://viacep.com.br/ws/" + encodeURIComponent(D.uf || "GO") + "/" + encodeURIComponent(D.cidade) + "/" + encodeURIComponent(t) + "/json/");
+          const L = r.ok ? await r.json() : [];
+          if (Array.isArray(L) && L.length) { const e = L.find((x) => sa(x.bairro) === sa(D.bairro)) || L.find((x) => sa(x.bairro).includes(sa(D.bairro)) || sa(D.bairro).includes(sa(x.bairro))) || L[0]; D.cep = e.cep; log("\u2713 CEP " + e.cep + " achado pelo endere\u00e7o (" + e.logradouro + ", " + e.bairro + "). Confira."); break }
+        } catch (e) {}
+      }
+      if (!D.cep) avisos.push("O projeto est\u00e1 sem CEP e n\u00e3o achei pelo endere\u00e7o: digite o CEP do cliente no campo CEP.");
+    }
 
     const dispara = (el, ...tipos) => { for (const t of tipos) { el.dispatchEvent(new Event(t, { bubbles: true })); if ($) try { $(el).trigger(t) } catch (e) {} } };
     const sel = (id, v) => { const el = q("#" + id); if (!el) return false; el.value = v; dispara(el, "change"); return el.value == v };
