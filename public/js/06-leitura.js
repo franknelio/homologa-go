@@ -21,11 +21,18 @@ function autoStrings(){
   const maxS=Math.max(1,Math.floor(n(P.iVmax)/(voc*(1+beta*(tmin-25)))));
   const minS=Math.max(1,Math.ceil(n(P.iMin)/(vmp*(1+beta*45))));
   const mppts=Math.max(1,n(P.iNmppt))*Math.max(1,n(P.iQ));
-  let best=null;
+  let best=null,bestOk=false;
   for(let ns=Math.ceil(q/maxS);ns<=q;ns++){if(q%ns)continue;const per=q/ns;if(per<minS)break;
-    const iscOk=Math.ceil(ns/mppts)*n(P.mIsc)<=n(P.iIsc);best={ns,per};if(iscOk)break}
+    const iscOk=!n(P.iIsc)||Math.ceil(ns/mppts)*n(P.mIsc)<=n(P.iIsc);best={ns,per};bestOk=iscOk;if(iscOk)break}
+  // sem divisão igual que respeite a corrente por MPPT (ex. 22 módulos, máx. 9 em série): strings de tamanhos
+  // diferentes, cada MPPT só com strings iguais em paralelo (ex. "8; 7+7")
+  if(!bestOk){const par=n(P.iIsc)&&n(P.mIsc)?Math.max(1,Math.floor(n(P.iIsc)/n(P.mIsc))):99;
+    for(let ns=Math.ceil(q/maxS);ns<=mppts*par;ns++){const base=Math.floor(q/ns),ex=q%ns;if(base<minS)break;if(base+(ex?1:0)>maxS)continue;
+      if(Math.ceil(ex/par)+Math.ceil((ns-ex)/par)>mppts)continue;
+      const seg=[];for(const [qt,m] of [[ex,base+1],[ns-ex,base]])for(let k=qt;k>0;k-=par)seg.push(Array(Math.min(par,k)).fill(m).join("+"));
+      P.nStr=ns;P.mPorStr=base;P.strDet=ex?seg.join("; "):"";return}}
   if(!best){const ns=Math.ceil(q/maxS);best={ns,per:Math.ceil(q/ns)}}
-  P.nStr=best.ns;P.mPorStr=best.per;
+  P.nStr=best.ns;P.mPorStr=best.per;P.strDet="";
 }
 
 /* ---------------- documentos → imagens ---------------- */
