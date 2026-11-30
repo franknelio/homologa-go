@@ -88,17 +88,26 @@ test("CRM → projeto → Gerar todos → Preencher Equatorial, tudo sozinho", {
   const crm = await ctx.newPage(); await crm.goto(CRM + "/");
   const [app] = await Promise.all([ctx.waitForEvent("page"), crm.evaluate((u) => { window.__app = window.open(u + "/?crm=1") }, APP)]);
   await app.waitForFunction(() => typeof achaArquivos === "undefined" && typeof calc === "function" && sessao);
-  await crm.evaluate(async (APP) => {
+  const enviaCRM = () => crm.evaluate(async (APP) => {
     const img = (txt) => { const c = document.createElement("canvas"); c.width = 400; c.height = 260; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 400, 260); g.fillStyle = "#000"; g.fillText(txt, 20, 40); return c.toDataURL("image/jpeg").split(",")[1] };
     window.__app.postMessage({ tipo: "hgo-crm-dados", dados: { cliente: "LETICIA RODRIGUES DA SILVA", iP: 6, mP: 600, mQ: 8, loc: "-17.5058403, -49.4609514", modalidade: "Autoconsumo local" },
       midias: [{ fileName: "CNH-e.jpeg", mimetype: "image/jpeg", base64: img("CNH") }, { fileName: "fatura equatorial.jpeg", mimetype: "image/jpeg", base64: img("FATURA") },
         { name: "PROCURACAO_EQUATORIAL_LETICIA_assinado.pdf", dataUrl: "data:application/pdf;base64," + btoa("%PDF-1.4 procuracao") }] }, APP);
   }, APP);
+  await enviaCRM();
 
   // 2. o app lê, confere sozinho (sem abrir a tela de conferência) e gera o projeto
   await app.waitForFunction(() => P && P.nome === "LETICIA RODRIGUES DA SILVA" && P.uc, null, { timeout: 60000 });
   const proj = await app.evaluate(() => ({ nome: P.nome, doc: P.doc, uc: P.uc, cidade: P.cidade, iMod: P.iMod, mMod: P.mMod, iReg: P.iReg, mReg: P.mReg, est: !!P._equipEst, conf: !!document.querySelector("#confBox"), aviso: checks(calc()).some((x) => /ainda não conferidos/.test(x[1])) }));
   assert.deepEqual(proj, { nome: "LETICIA RODRIGUES DA SILVA", doc: "701.528.811-74", uc: "4.477.145.012-91", cidade: "Pontalina", iMod: "SUN-6K-G05P1-EU-CM2", mMod: "RIO600W-120BIF-2278", iReg: "Registro INMETRO nº 000774/2026", mReg: "Registro INMETRO nº 014057/2025", est: false, conf: false, aviso: false });
+  // o mesmo cliente enviado de novo pelo CRM atualiza o mesmo projeto (não cria cópia)
+  const id1 = await app.evaluate(() => { salvarProjeto(true); return P._id });
+  const [app2] = await Promise.all([ctx.waitForEvent("page"), crm.evaluate((u) => { window.__app = window.open(u + "/?crm=1", "_blank") }, APP)]);
+  await app2.waitForFunction(() => typeof achaArquivos === "undefined" && typeof calc === "function" && sessao);
+  await enviaCRM();
+  await app2.waitForFunction(() => P && P.nome === "LETICIA RODRIGUES DA SILVA" && P.uc, null, { timeout: 60000 });
+  assert.equal(await app2.evaluate(() => P._id), id1, "criou outro projeto para o mesmo cliente");
+  await app2.close();
 
   // 3. Gerar todos: grava na subpasta do cliente sem abrir a janela de escolher pasta
   await app.evaluate(() => document.querySelector("#eqBox")?.remove());
