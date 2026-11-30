@@ -187,12 +187,14 @@ Regras: a conta muitas vezes NÃO está no nome do cliente, por isso não devolv
     {const prev=mesmo?ant:jaTem?jaTem[1]:null;if(prev&&!String(P.cep||"").replace(/\D/g,"")&&prev.cep&&dg(prev.uc)===dg(P.uc))P.cep=prev.cep}
     // mesmo cliente gerado de novo sem datasheet: mantém o módulo/inversor de verdade que o projeto já tinha
     // (com registro INMETRO), em vez de estimar pela potência que veio do CRM ou da entrada rápida
-    {const prev=mesmo?ant:jaTem?jaTem[1]:null;let manteve=false;
-      if(prev)for(const t of ["i","m"])if(!dsOk.includes(t)&&prev[t+"Mod"]&&/\d{6}\/\d{4}/.test(String(prev[t+"Reg"]||""))){
+    {const mesmos=Object.values(projects()).filter(x=>x&&dg(x.uc)===dg(P.uc)&&(dg(x.doc)&&dg(x.doc)===dg(P.doc)||String(x.nome||"").trim().toUpperCase()===String(P.nome||"").trim().toUpperCase())).sort((a,b)=>String(b._saved||"").localeCompare(String(a._saved||"")));
+      if(mesmo)mesmos.unshift(ant);let manteve=false;
+      for(const t of ["i","m"]){const prev=dg(P.uc)?mesmos.find(x=>x[t+"Mod"]&&/\d{6}\/\d{4}/.test(String(x[t+"Reg"]||""))):null;
+      if(prev&&!dsOk.includes(t)){
         const nome=t==="i"?"Inversor":"Módulo",potNova=n(P[t+"P"]),potAnt=n(prev[t+"P"]);
         for(const [k,v] of Object.entries(prev))if(new RegExp("^"+t+"[A-Z]").test(k)&&k!==t+"Q")P[k]=v;
         dsOk.push(t);manteve=true;
-        aiNote+=`${nome} ${prev[t+"Fab"]||""} ${prev[t+"Mod"]} mantido do projeto anterior${potNova&&potAnt&&potNova!==potAnt?` (${fmt(potAnt,t==="i"?1:0)} ${t==="i"?"kW":"W"}; a entrada dizia ${fmt(potNova,t==="i"?1:0)}, corrija lá e no CRM)`:""}. `}
+        aiNote+=`${nome} ${prev[t+"Fab"]||""} ${prev[t+"Mod"]} mantido do projeto anterior${potNova&&potAnt&&potNova!==potAnt?` (${fmt(potAnt,t==="i"?1:0)} ${t==="i"?"kW":"W"}; a entrada dizia ${fmt(potNova,t==="i"?1:0)}, corrija lá e no CRM)`:""}. `}}
       if(manteve){P._equipEst=dsOk.length<2;autoStrings()}}
     store("hgo_current",P);if(artArq){kv("put","art:"+P._id,artArq).catch(()=>{});anexoPut(P._id,"art",{tipo:"application/pdf",...artArq}).catch(()=>{})}{const id=P._id,novos=[];for(const [k,el] of [["docTit",$("#q_docTit")],["proc",$("#q_proc")],["procDoc",$("#q_procDoc")]])if(el.files[0]){novos.push([k,el.files[0]]);el.value=""}qFiles.forEach((f,i)=>novos.push(["doc"+(i+1),f]));if(qModSel!=="Autoconsumo local")[...$("#q_rat").files].forEach((f,i)=>novos.push(["rat"+(i+1),f]));P._anexos=mesmo?{...(ant._anexos||{})}:{};novos.forEach(([k,f])=>P._anexos[k]=f.name);Promise.all(novos.map(async([k,f])=>anexoPut(id,k,{nome:f.name,tipo:f.type,buf:await f.arrayBuffer()}))).catch(()=>{})}buildFormFresh();currentDoc="form";render();salvarProjeto(true);
     ["i","m"].forEach(t=>{if(P[t+"Fab"]&&P[t+"Mod"])buscarInmetro(t)});

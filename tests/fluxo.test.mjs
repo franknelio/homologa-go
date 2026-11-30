@@ -105,9 +105,11 @@ test("CRM → projeto → Gerar todos → Preencher Equatorial, tudo sozinho", {
   const [app2] = await Promise.all([ctx.waitForEvent("page"), crm.evaluate((u) => { window.__app = window.open(u + "/?crm=1", "_blank") }, APP)]);
   await app2.waitForFunction(() => typeof achaArquivos === "undefined" && typeof calc === "function" && sessao);
   // reenvio com outra potência de módulo e sem datasheet: mantém o módulo de verdade do projeto (não estima)
+  // e há uma cópia mais nova já estragada (620 W estimado): mesmo assim usa o módulo de verdade das outras
+  await app2.evaluate(() => { const a = projects(), b = Object.values(a)[0]; a["00000000-0000-0000-0000-00000000e620"] = { ...b, _id: "00000000-0000-0000-0000-00000000e620", mP: 620, mMod: "", mReg: "", mFab: "", _equipEst: true, _saved: new Date(Date.now() + 60000).toISOString() }; store("hgo_projects", a) });
   await enviaCRM(620);
   await app2.waitForFunction(() => P && P.nome === "LETICIA RODRIGUES DA SILVA" && P.uc, null, { timeout: 60000 });
-  assert.equal(await app2.evaluate(() => P._id), id1, "criou outro projeto para o mesmo cliente");
+  assert.ok([id1, "00000000-0000-0000-0000-00000000e620"].includes(await app2.evaluate(() => P._id)), "criou outro projeto para o mesmo cliente");
   assert.deepEqual(await app2.evaluate(() => [P.mP, P.mMod, P.mReg, !!P._equipEst]), [600, "RIO600W-120BIF-2278", "Registro INMETRO nº 014057/2025", false]);
   await app2.close();
 
