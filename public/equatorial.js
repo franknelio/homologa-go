@@ -184,7 +184,7 @@
     ];
     const faturasRat = () => (D.modalidade && !/local/i.test(D.modalidade) ? arq.filter((a) => /^07_fatura_rateio/.test(a.n)) : []);
     const listaMulti = () => [...document.querySelectorAll("input[type=file]")].some((i) => i.multiple && /lista de unidades consumidoras/.test(norm(rotulo(i))));
-    const anexados = [], falhou = [];
+    const anexados = [], falhou = [], campoFalho = [];
     // confirmacao do portal: inputs escondidos image-* com o endereco do arquivo que ele guardou
     const uploads = () => [...document.querySelectorAll("input[type=hidden][name^=image-]")].map((i) => i.name + "=" + i.value).join("|");
     // avisos do portal durante o envio (alert ou janela de erro) sao capturados, sem travar a pagina
@@ -205,16 +205,18 @@
         try {
           const antes = uploads();
           const dt = new DataTransfer();
-          for (const a of lista) dt.items.add(new File([a.buf], a.nome, { type: a.tipo || (/\.pdf$/i.test(a.nome) ? "application/pdf" : "") }));
+          // 2a tentativa: nome so com letras/numeros/_ ; 3a: nome curto (o portal pode recusar nomes com hifen ou longos)
+          const nomeTent = (a, i) => { const ext = ((a.nome.match(/\.[a-z0-9]{2,4}$/i) || [".pdf"])[0]).toLowerCase(); return tentativa === 1 ? a.nome : tentativa === 2 ? a.nome.slice(0, -ext.length).replace(/[^A-Za-z0-9_]+/g, "_") + ext : "anexo" + (i + 1) + ext };
+          lista.forEach((a, i) => dt.items.add(new File([a.buf], nomeTent(a, i), { type: a.tipo || (/\.pdf$/i.test(a.nome) ? "application/pdf" : "") })));
           ultimoAviso = ""; inp.files = dt.files;
           inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true }));
           log("\u23f3 Enviando ao portal: " + nomes + (tentativa > 1 ? " (tentativa " + tentativa + ")" : "") + "\u2026");
           const res = await espera(() => (uploads() !== antes ? "ok" : ultimoAviso || !inp.value ? "erro" : ""), 90000);
           ok = res === "ok";
-          if (!ok) { msgPortal = ultimoAviso || (res ? "o portal recusou o arquivo" : "o portal n\u00e3o confirmou o envio em 90 s"); fechaAvisoPortal(); await dorme(1500) }
+          if (!ok) { log("\u21bb Tentativa " + tentativa + " falhou: " + (ultimoAviso || (res ? "o portal limpou o campo" : "sem resposta do portal")), "#b60"); msgPortal = ultimoAviso || (res ? "o portal recusou o arquivo" : "o portal n\u00e3o confirmou o envio em 90 s"); fechaAvisoPortal(); await dorme(1500) }
         } catch (e) { msgPortal = e.message }
       }
-      if (ok) anexados.push(nomes); else falhou.push(rot + ": " + nomes + " (" + msgPortal + ")");
+      if (ok) anexados.push(nomes); else { falhou.push(rot + ": " + nomes + " (" + msgPortal + ")"); campoFalho.push(inp); }
     }
     window.alert = alertaOrig2; clearInterval(vigia);
     for (const a of anexados) log("\u2705 Anexado e confirmado pelo portal: " + a);
@@ -222,6 +224,15 @@
     if (!docCli()) avisos.push("Documento do titular (RG/CNH) n\u00e3o est\u00e1 na pasta do cliente: no HomologaGO, anexe em \"RG/CNH do titular\" com o projeto aberto e clique no favorito de novo.");
 
     for (const a of avisos) log("\u26a0 " + a, "#b45309");
+    if (falhou.length) {
+      // destaca na pagina o(s) campo(s) que nao subiram e mostra uma faixa vermelha fixa no topo
+      for (const i of campoFalho) { const box = i.closest("div") || i; box.style.outline = "3px solid #c00"; box.style.background = "#fee" }
+      const fx = document.createElement("div"); fx.id = "hgoFaixa";
+      fx.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#c00;color:#fff;font:bold 15px Arial;padding:10px 14px;text-align:center";
+      fx.textContent = "HomologaGO: N\u00c3O ENVIE AINDA. N\u00e3o subiu: " + falhou.join(" | ") + ". Anexe \u00e0 m\u00e3o no campo marcado em vermelho.";
+      fx.onclick = () => fx.remove(); document.body.appendChild(fx);
+      try { campoFalho[0].scrollIntoView({ block: "center" }) } catch (e) {}
+    }
     if (falhou.length) log("N\u00c3O ENVIE AINDA: " + falhou.length + " arquivo(s) n\u00e3o subiram para o portal (veja acima). Clique no favorito de novo para tentar, ou anexe esse(s) arquivo(s) \u00e0 m\u00e3o no campo indicado.", "#c00");
     else log("\u2705 Todos os " + anexados.length + " anexos confirmados pelo portal. Confira a p\u00e1gina, marque \"N\u00e3o sou um rob\u00f4\" e clique em Enviar.", "#FF2D87");
     const env = [...document.querySelectorAll("button,input[type=submit]")].filter(vis).pop(); if (env) env.scrollIntoView({ block: "center" });

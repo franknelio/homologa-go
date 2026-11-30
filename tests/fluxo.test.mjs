@@ -43,7 +43,7 @@ env1.onclick=()=>{if(!lgpd.checked){alert('Aceite os termos');return}if((window.
 entrar.onclick=()=>{window.__entrou=true};
 micro.onclick=()=>{p2.hidden=true;p3.hidden=false};
 // como o portal real: cada arquivo sobe na hora (ajax) e volta um input escondido image-*; o memorial falha na 1a vez
-let falhaMemo=1;document.addEventListener('change',e=>{const i=e.target;if(i.type!=='file'||!i.files.length)return;setTimeout(()=>{if(i.id==='fMemo'&&falhaMemo){falhaMemo=0;i.value='';alert('Um de seus uploads nao foi efetuado com sucesso');return}
+let falhaMemo=1;document.addEventListener('change',e=>{const i=e.target;if(i.type!=='file'||!i.files.length)return;setTimeout(()=>{if(i.id==='fMemo'&&falhaMemo){falhaMemo=0;i.value='';alert('Um de seus uploads nao foi efetuado com sucesso');return}if(i.id==='fEnsaio'&&/-/.test(i.files[0].name)){i.value='';return}
   let h=document.querySelector('input[name="image-'+i.id+'"]');if(!h){h=document.createElement('input');h.type='hidden';h.name='image-'+i.id;document.body.appendChild(h)}h.value='https://x/'+i.files[0].name},250)});pf.onclick=()=>{p3.hidden=true;p4.hidden=false};
 </script></body></html>`;
 
@@ -124,7 +124,8 @@ test("CRM → projeto → Gerar todos → Preencher Equatorial, tudo sozinho", {
   assert.equal(r.nome, "LETICIA RODRIGUES DA SILVA"); assert.equal(r.cpf, "70152881174"); assert.equal(r.rt, "FRANKNELIO APARECIDO ALVES SILVA"); assert.ok(+r.disj >= 40); assert.equal(r.mail, "solarcityprojetos@gmail.com"); assert.equal(r.rtMail, "solarcityprojetos@gmail.com");
   assert.equal(r.tit, "09_Documento_titular_RG_CNH.jpeg"); assert.equal(r.proc, "10_Procuracao.pdf");
   assert.equal(r.form, "01_Formulario_Solicitacao.pdf"); assert.equal(r.memo, "02_Memorial_Descritivo.pdf"); assert.equal(r.unif, "03_Diagrama_Unifilar.pdf"); assert.equal(r.blocos, "04_Diagrama_de_Blocos.pdf");
-  assert.equal(r.ensaio, "08_INMETRO_inversor_000774-2026.pdf");
+  assert.equal(r.ensaio, "08_INMETRO_inversor_000774_2026.pdf", "2a tentativa sobe com nome limpo");
+  assert.match(r.log, /Tentativa 1 falhou/);
   assert.equal(r.enviado, false);
   assert.match(r.log, /Todos os \d+ anexos confirmados pelo portal/); assert.doesNotMatch(r.log, /NÃO SUBIU/);
   for (const id of ["fTit", "fForm", "fMemo", "fUnif", "fBlocos", "fEnsaio"]) assert.ok(r.subiu.includes("image-" + id), "portal não recebeu " + id);
