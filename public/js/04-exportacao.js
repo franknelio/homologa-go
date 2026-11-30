@@ -4,6 +4,8 @@
 // um valor informado menor ou fora da lista (ex. 60 A) sobe para o próximo
 function disjPadrao(v){v=n(v);return v?(BRK_UC.find(b=>b>=v)||v):v}
 function render(){
+  // projeto sem CEP (chegou do CRM, da entrada rápida ou foi aberto): busca uma vez por endereço
+  if(typeof cepAuto==="function"&&!String(P.cep||"").replace(/\D/g,"")&&P.cidade&&P.end){const k=[P._id,P.cidade,P.end].join("|");if(render._cep!==k){render._cep=k;setTimeout(()=>cepAuto().catch(()=>{}),300)}}
   if(document.activeElement?.id!=="f_disj"&&(n(P.iP)||n(P.disj))){const d=Math.max(disjPadrao(P.disj)||0,calc().disjCAcalc);if(d!==n(P.disj)){P.disj=d;const e=$("#f_disj");if(e)e.value=d}}
   const c=calc();
   $("#kpis").innerHTML=[["Potência instalada",fmt(c.pinst)+" kW"],["Gerador CC",fmt(c.pcc)+" kWp"],["Geração estimada",fmt(c.gerMes,0)+" kWh/mês"],["Formulário","Anexo "+c.anexoForm]].map(([a,b])=>`<div class="kpi"><small>${a}</small><strong>${b}</strong></div>`).join("");
