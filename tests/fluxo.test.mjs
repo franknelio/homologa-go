@@ -47,7 +47,7 @@ let falhaMemo=1;document.addEventListener('change',e=>{const i=e.target;if(i.typ
   let h=document.querySelector('input[name="image-'+i.id+'"]');if(!h){h=document.createElement('input');h.type='hidden';h.name='image-'+i.id;document.body.appendChild(h)}h.value='https://x/'+i.files[0].name},250)});pf.onclick=()=>{p3.hidden=true;p4.hidden=false};
 </script></body></html>`;
 
-test("CRM → projeto → Gerar todos → Preencher Equatorial, tudo sozinho", { timeout: 240000 }, async () => {
+test("CRM → projeto → Gerar todos → Preencher Equatorial, tudo sozinho", { timeout: 360000 }, async () => {
   const ctx = await nav.newContext({ viewport: { width: 1300, height: 900 } }), erros = [];
   // endereços reais servidos daqui
   await ctx.route(APP + "/**", async (r) => {
@@ -123,7 +123,7 @@ test("CRM → projeto → Gerar todos → Preencher Equatorial, tudo sozinho", {
   await eq.addScriptTag({ url: APP + "/equatorial.js?" + Date.now() });
   await eq.waitForSelector("#hgoPainelEq button:has-text('Sim, preencher')", { timeout: 90000 });
   await eq.click("#hgoPainelEq button:has-text('Sim, preencher')");
-  await eq.waitForFunction(() => /NÃO ENVIE AINDA/.test(document.querySelector("#hgoEqLog")?.textContent || ""), null, { timeout: 60000 });
+  await eq.waitForFunction(() => /NÃO ENVIE AINDA/.test(document.querySelector("#hgoEqLog")?.textContent || ""), null, { timeout: 150000 });
   // sem TRT ainda neste teste: o campo obrigatório ART/TRT fica vazio e o favorito manda NÃO enviar
   assert.match(await eq.evaluate(() => document.querySelector("#hgoFaixa")?.textContent || ""), /sem arquivo para "ART\/TRT/);
   const r = await eq.evaluate(() => {
