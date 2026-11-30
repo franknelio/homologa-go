@@ -121,9 +121,13 @@
         ultimoAlerta = "";
         poe(campoCpf, cpf); await dorme(300);
         const env = enviarCpf() || botao(/^enviar$/); if (env) env.click();
-        let ok = await espera(() => pedidoVisivel() || ultimoAlerta || modalContrato(), 12000);
+        // o portal as vezes demora bem mais que 12 s para responder: espera ate 45 s (ou a mensagem de recusa na pagina)
+        const erroPagina = () => [...document.querySelectorAll(".swal2-html-container,.swal2-title,.jconfirm-content,.alert,.alert-danger,.invalid-feedback,.text-danger,.error,.msg-erro")].filter(vis).map((e) => e.textContent.trim()).find((t) => t && t.length < 300 && /debito|pendenc|inval|nao foi possivel|erro|recus|bloque|tente/i.test(norm(t))) || "";
+        let ok = await espera(() => pedidoVisivel() || ultimoAlerta || modalContrato() || erroPagina(), 45000);
+        if (!ultimoAlerta && erroPagina()) ultimoAlerta = erroPagina();
         if (modalContrato()) { await fechaContrato(); ultimoAlerta = "este CPF tem contrato na Equatorial e o portal pede login"; return null }
-        if (ok && /termos/i.test(ultimoAlerta) && !pedidoVisivel()) { await aceitaTermos(); ultimoAlerta = ""; const e2 = enviarCpf() || botao(/^enviar$/); if (e2) e2.click(); ok = await espera(pedidoVisivel, 12000) }
+        if (ok && /termos/i.test(ultimoAlerta) && !pedidoVisivel()) { await aceitaTermos(); ultimoAlerta = ""; const e2 = enviarCpf() || botao(/^enviar$/); if (e2) e2.click(); ok = await espera(pedidoVisivel, 45000) }
+        if (!pedidoVisivel() && !ultimoAlerta) ultimoAlerta = "o portal n\u00e3o respondeu em 45 s";
         return pedidoVisivel() ? true : null;
       };
       const ok1 = await tenta(D.doc);
@@ -131,7 +135,7 @@
       else {
         log("CPF/CNPJ do cliente recusado" + (ultimoAlerta ? " (" + ultimoAlerta.slice(0, 120) + ")" : " (prov\u00e1vel d\u00e9bito em aberto)") + ". Usando o CPF alternativo\u2026", "#b45309");
         let alt = null;
-        for (const c of SOLICITANTES_ALT) { if (await tenta(c)) { alt = c; break } log("CPF alternativo " + c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") + " recusado, tentando o pr\u00f3ximo\u2026", "#b45309") }
+        for (const c of SOLICITANTES_ALT) { if (await tenta(c)) { alt = c; break } log("CPF alternativo " + c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") + " recusado" + (ultimoAlerta ? " (" + ultimoAlerta.slice(0, 120) + ")" : "") + ", tentando o pr\u00f3ximo\u2026", "#b45309") }
         if (alt) log("\u2713 CPF alternativo aceito (" + alt.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") + ")");
         else { log("A Equatorial n\u00e3o aceitou nenhum dos CPFs (cliente e alternativos). Veja a mensagem na p\u00e1gina.", "#c00"); window.alert = alertaOrig; return fim() }
       }

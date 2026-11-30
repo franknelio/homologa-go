@@ -39,7 +39,7 @@ const PORTAL = `<!doctype html><html><head><meta charset=utf-8></head><body>
  <button id=enviarFinal onclick="window.__enviado=true">Enviar</button>
 </div>
 <script>
-env1.onclick=()=>{if(!lgpd.checked){alert('Aceite os termos');return}if((window.__recusa||[]).includes(cpf.value.replace(/\\D/g,''))){window.__cpfs=(window.__cpfs||[]).concat(cpf.value);alert('Existem débitos em aberto');return}if(cpf.value.replace(/\\D/g,'').length===11){window.__cpfs=(window.__cpfs||[]).concat(cpf.value);if(cpf.value.replace(/\\D/g,'')==='70152881174'){mc.hidden=false;return}p1.hidden=true;p2.hidden=false}};
+env1.onclick=()=>{if(!lgpd.checked){alert('Aceite os termos');return}if((window.__recusa||[]).includes(cpf.value.replace(/\\D/g,''))){window.__cpfs=(window.__cpfs||[]).concat(cpf.value);alert('Existem débitos em aberto');return}if(cpf.value.replace(/\\D/g,'').length===11){window.__cpfs=(window.__cpfs||[]).concat(cpf.value);if(cpf.value.replace(/\\D/g,'')==='70152881174'){mc.hidden=false;return}setTimeout(()=>{p1.hidden=true;p2.hidden=false},15000)}};
 entrar.onclick=()=>{window.__entrou=true};
 micro.onclick=()=>{p2.hidden=true;p3.hidden=false};
 // como o portal real: cada arquivo sobe na hora (ajax) e volta um input escondido image-*; o memorial falha na 1a vez
