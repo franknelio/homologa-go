@@ -49,10 +49,39 @@ async function desenhoVetorial(pdf,sh,pw){
   if(!cl.getAttribute("font-family"))cl.setAttribute("font-family",/times|serif/i.test(getComputedStyle(sv).fontFamily)&&!/sans/i.test(getComputedStyle(sv).fontFamily)?"times":"helvetica");
   await window.svg2pdf.svg2pdf(cl,pdf,{x:(vr.left-sr.left)*k,y:(vr.top-sr.top)*k,width:vr.width*k,height:vr.height*k});
 }
+/* ---------- trava de assinatura (reprova Equatorial 30/11/2026: "diagramas sem assinatura do RT") ----------
+   Todo documento enviado à Equatorial precisa sair com a assinatura do RT DE VERDADE no PDF.
+   Cada PDF é conferido depois de gerado; só o que passou leva a marca MARCA_ASSIN.
+   A janelinha da Equatorial e o "Gerar todos" só aceitam documento com a marca (o que não tem é gerado de novo). */
+const DOCS_ASSIN=["form","memo","unif","blocos","planta","placa","benef"];
+const MARCA_ASSIN="HGO-ASSINATURA-RT-CONFERIDA";
+// a assinatura guardada pode ser um PNG de paleta (4 bits) que o gerador de PDF não lê: o desenho saía sem ela.
+// Aqui ela é redesenhada como PNG comum (RGBA 8 bits) antes de entrar no PDF.
+async function assinParaPdf(){
+  if(!assinRT)return null;
+  const im=new Image();im.src=assinRT;await im.decode();
+  let ok=false;try{new window.jspdf.jsPDF().addImage(assinRT,"PNG",0,0,10,5);ok=/^data:image\/png/.test(assinRT)}catch(e){}
+  if(!ok){const cv=document.createElement("canvas");cv.width=im.naturalWidth;cv.height=im.naturalHeight;cv.getContext("2d").drawImage(im,0,0);
+    const d=cv.toDataURL("image/png");new window.jspdf.jsPDF().addImage(d,"PNG",0,0,10,5);
+    assinRT=d;try{store("hgo_assin",d)}catch(e){}
+    if(sb&&sessao&&navigator.onLine)sb.from("perfil").upsert({user_id:sessao.user.id,assinatura:d,atualizado_em:new Date().toISOString()}).then(()=>{},()=>{})}
+  return {w:im.naturalWidth,h:im.naturalHeight};
+}
+// pixels escuros onde a assinatura foi desenhada (página que vai como imagem)
+function tracoNoCanvas(canvas,sh,k){const r0=sh.getBoundingClientRect(),g=canvas.getContext("2d");
+  return [...sh.querySelectorAll("img.assin,svg image")].filter(im=>im.tagName.toLowerCase()==="img"||im.getAttribute("href")===assinRT).some(im=>{const r=im.getBoundingClientRect();if(r.width<4||r.height<4)return false;
+    const x=Math.max(0,Math.round((r.left-r0.left)*k)),y=Math.max(0,Math.round((r.top-r0.top)*k)),w=Math.min(canvas.width-x,Math.round(r.width*k)),h=Math.min(canvas.height-y,Math.round(r.height*k));if(w<2||h<2)return false;
+    const d=g.getImageData(x,y,w,h).data;let cnt=0;for(let i=0;i<d.length;i+=4)if(d[i]+d[i+1]+d[i+2]<330)cnt++;return cnt>=8})}
+const pdfLatin=buf=>{const u=new Uint8Array(buf);let s="";for(let i=0;i<u.length;i+=65536)s+=String.fromCharCode.apply(null,u.subarray(i,i+65536));return s};
+// o PDF passou na conferência da assinatura?
+const pdfConferido=buf=>pdfLatin(buf).includes(MARCA_ASSIN);
+const docDoArquivo=nome=>{const k=Object.keys(NAMES).find(id=>new RegExp("^"+NAMES[id],"i").test(nome));return k&&DOCS_ASSIN.includes(k)?k:null};
 async function docPdfBlob(id,c,{vetor=true}={}){
   const {jsPDF}=window.jspdf;
+  const exige=DOCS_ASSIN.includes(id);
+  let dim=null;if(exige){try{dim=await assinParaPdf()}catch(e){dim=null}}
   const holder=document.createElement("div");holder.style.cssText="position:fixed;left:-20000px;top:0;";document.body.appendChild(holder);
-  let pdf=null;
+  let pdf=null,vetorAssin=0,rasterOk=0;
   try{
     const pages=BUILD[id](c);
     for(const html of pages){
@@ -63,15 +92,25 @@ async function docPdfBlob(id,c,{vetor=true}={}){
       const fmtP=big?"a0":"a4",pw=big?1189:land?297:210,ph=big?841:land?210:297;
       if(!pdf)pdf=new jsPDF({orientation:land?"landscape":"portrait",unit:"mm",format:fmtP});else pdf.addPage(fmtP,land?"landscape":"portrait");
       if(vetor&&window.svg2pdf&&soDesenho(sh)){
-        try{await desenhoVetorial(pdf,sh,pw);continue}
+        try{await desenhoVetorial(pdf,sh,pw);if(assinRT&&html.includes(assinRT))vetorAssin++;continue}
         catch(e){console.warn("PDF vetorial falhou, usando imagem",e);pdf.setFillColor(255,255,255);pdf.rect(0,0,pw,ph,"F")}
       }
-      const canvas=await html2canvas(sh,{scale:big?2.6:2,backgroundColor:"#ffffff",useCORS:true,logging:false});
+      const esc0=big?2.6:2,canvas=await html2canvas(sh,{scale:esc0,backgroundColor:"#ffffff",useCORS:true,logging:false});
+      if(exige&&assinRT){const k=canvas.width/sh.getBoundingClientRect().width;
+        if(tracoNoCanvas(canvas,sh,k))rasterOk++}
       pdf.addImage(canvas.toDataURL("image/jpeg",0.92),"JPEG",0,0,pw,ph);
     }
   }finally{holder.remove()}
+  if(exige){
+    // desenho vetorial: a imagem da assinatura (com o tamanho dela) tem que estar dentro do PDF
+    let ok=rasterOk>0;
+    if(!ok&&vetorAssin&&dim){const t=pdf.output();ok=t.includes("/Width "+dim.w+"\n")&&t.includes("/Height "+dim.h+"\n")}
+    if(ok)pdf.setProperties({keywords:MARCA_ASSIN});
+  }
   return pdf.output("blob");
 }
+// confere os documentos já prontos (da pasta ou gerados agora); devolve os que estão sem assinatura conferida
+function semAssinatura(lista){return lista.filter(x=>docDoArquivo(x.nome)&&/\.pdf$/i.test(x.nome)&&!pdfConferido(x.buf))}
 function svgOf(id,c){const html=BUILD[id](c)[0];const m=html.match(/<svg[\s\S]*<\/svg>/);return m?m[0].replace('width="1123" height="794"','width="2400" height="1697"'):""}
 function xlsxBlob(c){
   const rows=[
@@ -241,6 +280,14 @@ if(/[?&]ponte=1/.test(location.search))setTimeout(()=>{
         if(!drt&&sb){try{const {data}=await sb.from("perfil").select("doc_rt,doc_rt_nome").maybeSingle();if(data&&data.doc_rt)drt={nome:data.doc_rt_nome||"Documento_RT.pdf",url:data.doc_rt}}catch(e){}}
         if(drt){const bl=b64blob(drt.url),nome="11_Documento_procurador_RT"+ext(drt.nome);L.push({nome,tipo:bl.type,data:Date.now(),buf:await bl.arrayBuffer()});try{const w=await (await d.getFileHandle(nome,{create:true})).createWritable();await w.write(bl);await w.close()}catch(e){}}}
     }catch(e){}
+    // TRAVA DA ASSINATURA: confere um por um os documentos que vão para a Equatorial.
+    // Sem a assinatura do RT conferida (arquivo antigo da pasta ou que saiu sem ela): gera de novo agora;
+    // se ainda assim não sair assinado, o arquivo NÃO vai para o portal e aparece "NÃO ENVIE AINDA".
+    for(const x of semAssinatura(L)){const id=docDoArquivo(x.nome),dc=DOCS.find(k=>k.id===id);st(`Conferindo a assinatura: ${dc.short}…`);
+      let ok=false;try{const bl=await docPdfBlob(id,c),buf=await bl.arrayBuffer();
+        if(pdfConferido(buf)){ok=true;const nome=`${NAMES[id]}.pdf`;L.splice(L.indexOf(x),1,{nome,tipo:"application/pdf",data:Date.now(),buf});
+          if(d)try{if(x.nome!==nome)await d.removeEntry(x.nome).catch(()=>{});const w=await (await d.getFileHandle(nome,{create:true})).createWritable();await w.write(bl);await w.close()}catch(e){}}}catch(e){}
+      if(!ok){L.splice(L.indexOf(x),1);falhas.push(`${dc.short} SEM a assinatura do RT (${assinRT?"a assinatura não entrou no PDF":"nenhuma assinatura cadastrada no HomologaGO"}): o arquivo não foi enviado ao portal`)}}
     return L;
   }
   async function enviar(pedir){
@@ -284,7 +331,7 @@ $("#bAll").addEventListener("click",async()=>{
    if(ruins.length&&!confirm(`Os documentos de ${P.nome||"este projeto"} têm ${ruins.length} divergência(s) que costumam reprovar:\n\n${ruins.map(x=>lim(x[1])).join("\n")}\n\nOK = gerar mesmo assim (não recomendado)\nCancelar = corrigir antes`))return;
    if(!ruins.length&&av.length&&!confirm(`Antes de gerar, confira:\n\n${av.map(x=>lim(x[1])).join("\n")}\n\nOK = gerar\nCancelar = conferir antes`))return;}
   const b=$("#bAll");b.disabled=true;const c=calc();
-  const salvos=[],erros=[],pendentes=[];
+  const salvos=[],erros=[],pendentes=[],semAss=[];
   try{
     let destino=null;
     if(podePasta){try{const base=baseCli||await pastaBase();destino=await base.getDirectoryHandle(nomePasta(),{create:true})}
@@ -296,8 +343,12 @@ $("#bAll").addEventListener("click",async()=>{
     };
     for(const d of activeDocs()){
       b.textContent=`Gerando ${d.short}…`;
-      try{await gravar(`${NAMES[d.id]}.pdf`,await docPdfBlob(d.id,c))}catch(e){erros.push(`${d.short}: ${e&&e.message||e}`)}
+      try{const bl=await docPdfBlob(d.id,c);
+        // trava: documento da Equatorial sem a assinatura do RT conferida no PDF não é gravado
+        if(DOCS_ASSIN.includes(d.id)&&!pdfConferido(await bl.arrayBuffer())){semAss.push(d.short);continue}
+        await gravar(`${NAMES[d.id]}.pdf`,bl)}catch(e){erros.push(`${d.short}: ${e&&e.message||e}`)}
     }
+    if(semAss.length)erros.unshift(`⛔ NÃO ENVIE À EQUATORIAL: ${semAss.join(", ")} ${semAss.length>1?"saíram":"saiu"} SEM a assinatura do RT no PDF (${assinRT?"a assinatura não entrou no documento":"nenhuma assinatura cadastrada: adicione em Conta → Assinatura"}). ${semAss.length>1?"Esses arquivos não foram gravados":"Esse arquivo não foi gravado"}.`);
     for(const [t,rot] of [["i","inversor"],["m","modulo"]]){
       const reg=String(P[t+"Reg"]||"").match(/\d{6}\/\d{4}/)?.[0];if(!reg){erros.push(`INMETRO do ${rot}: o projeto está sem número de registro, não deu para baixar o PDF`);continue}
       b.textContent=`Baixando INMETRO do ${rot}…`;
@@ -326,7 +377,7 @@ $("#bAll").addEventListener("click",async()=>{
     b.disabled=false;b.textContent="Gerar todos os documentos";
     const res=`${salvos.length?`Salvos${destino_ok(salvos)}: ${salvos.join(", ")}.`:"Nenhum arquivo foi salvo."}${erros.length?`\n\nProblemas:\n- ${erros.join("\n- ")}`:""}`;
     if(erros.length||!salvos.length)alert(res);else toast(`${salvos.length} arquivos salvos na pasta "${nomePasta()}"`);
-    if(salvos.length){P._geradoEm=new Date().toISOString();store("hgo_current",P);abrirEnvioEq(true)}
+    if(salvos.length&&!semAss.length){P._geradoEm=new Date().toISOString();store("hgo_current",P);abrirEnvioEq(true)}
   }
 });
 function destino_ok(l){return l.some(x=>/\.zip$/.test(x))?"":` na pasta "${nomePasta()}"`}
