@@ -195,7 +195,9 @@ Regras: a conta muitas vezes NÃO está no nome do cliente, por isso não devolv
         for(const [k,v] of Object.entries(prev))if(new RegExp("^"+t+"[A-Z]").test(k)&&k!==t+"Q")P[k]=v;
         dsOk.push(t);manteve=true;
         aiNote+=`${nome} ${prev[t+"Fab"]||""} ${prev[t+"Mod"]} mantido do projeto anterior${potNova&&potAnt&&potNova!==potAnt?` (${fmt(potAnt,t==="i"?1:0)} ${t==="i"?"kW":"W"}; a entrada dizia ${fmt(potNova,t==="i"?1:0)}, corrija lá e no CRM)`:""}. `}}
-      if(manteve){P._equipEst=dsOk.length<2;autoStrings()}}
+      if(manteve){P._equipEst=dsOk.length<2;autoStrings();
+        // a entrada rápida passa a mostrar o equipamento que vale no projeto (não fica 620 de um lado e 600 do outro)
+        for(const t of ["i","m"])for(const c of ["P","Fab","Mod"]){const el=$(`#q_${t}${c}`);if(el&&P[t+c]!=null&&P[t+c]!=="")el.value=c==="P"?String(P[t+c]):P[t+c]}}}
     store("hgo_current",P);if(artArq){kv("put","art:"+P._id,artArq).catch(()=>{});anexoPut(P._id,"art",{tipo:"application/pdf",...artArq}).catch(()=>{})}{const id=P._id,novos=[];for(const [k,el] of [["docTit",$("#q_docTit")],["proc",$("#q_proc")],["procDoc",$("#q_procDoc")]])if(el.files[0]){novos.push([k,el.files[0]]);el.value=""}qFiles.forEach((f,i)=>novos.push(["doc"+(i+1),f]));if(qModSel!=="Autoconsumo local")[...$("#q_rat").files].forEach((f,i)=>novos.push(["rat"+(i+1),f]));P._anexos=mesmo?{...(ant._anexos||{})}:{};novos.forEach(([k,f])=>P._anexos[k]=f.name);Promise.all(novos.map(async([k,f])=>anexoPut(id,k,{nome:f.name,tipo:f.type,buf:await f.arrayBuffer()}))).catch(()=>{})}buildFormFresh();currentDoc="form";render();salvarProjeto(true);
     ["i","m"].forEach(t=>{if(P[t+"Fab"]&&P[t+"Mod"])buscarInmetro(t)});
     plantaAuto(true);

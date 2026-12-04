@@ -187,7 +187,7 @@
       [/relatorio de ensaio/, () => [ultimo(/^08_inmetro_inversor/)]],
       // lista do rateio + contas das UCs receptoras (07_Fatura_rateio_*); se o campo aceita 1 arquivo so, as contas vao em "Documentos adicionais"
       [/lista de unidades consumidoras/, (multi) => (D.modalidade && !/local/i.test(D.modalidade) ? [ultimo(/^07_lista/) || ultimo(/^07_(?!fatura)/), ...(multi ? faturasRat() : [])] : [])],
-      [/documentos adicionais/, (multi) => (multi ? [ultimo(/^05_/), ultimo(/^06_/), ultimo(/^08_inmetro_modulo/), ...(listaMulti() ? [] : faturasRat())] : [ultimo(/^05_/)])],
+      [/documentos adicionais/, (multi) => (multi ? [ultimo(/^05_/), ultimo(/^06_/), ultimo(/^08_inmetro_modulo/), ultimo(/^12_datasheet_modulo/), ultimo(/^12_datasheet_inversor/), ...(listaMulti() ? [] : faturasRat())] : [ultimo(/^05_/)])],
     ];
     const faturasRat = () => (D.modalidade && !/local/i.test(D.modalidade) ? arq.filter((a) => /^07_fatura_rateio/.test(a.n)) : []);
     const listaMulti = () => [...document.querySelectorAll("input[type=file]")].some((i) => i.multiple && /lista de unidades consumidoras/.test(norm(rotulo(i))));
