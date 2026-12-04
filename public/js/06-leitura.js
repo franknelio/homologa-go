@@ -182,12 +182,13 @@ Regras: a conta muitas vezes NÃO está no nome do cliente, por isso não devolv
     if(docsLer.length){msg("Conferindo os dados lidos…");if(!(await conferirLeitura(Q,lidos,confImgs,ligLida))){msg("Geração cancelada. Corrija os documentos ou os dados e clique em Gerar projeto de novo.");return}}
     P=Q;autoStrings();plantaImg=null;
     // mesmo cliente enviado de novo (CRM ou entrada rápida): atualiza o projeto que já existe em vez de criar uma cópia
-    const jaTem=!mesmo&&dg(Q.uc)?Object.entries(projects()).filter(([,x])=>x&&dg(x.uc)===dg(Q.uc)&&(dg(x.doc)&&dg(x.doc)===dg(Q.doc)||String(x.nome||"").trim().toUpperCase()===String(Q.nome||"").trim().toUpperCase())).sort((a,b)=>String(b[1]._saved||"").localeCompare(String(a[1]._saved||"")))[0]:null;
+    const todos=await projetosComNuvem();
+    const jaTem=!mesmo&&dg(Q.uc)?Object.entries(todos).filter(([,x])=>x&&dg(x.uc)===dg(Q.uc)&&(dg(x.doc)&&dg(x.doc)===dg(Q.doc)||String(x.nome||"").trim().toUpperCase()===String(Q.nome||"").trim().toUpperCase())).sort((a,b)=>String(b[1]._saved||"").localeCompare(String(a[1]._saved||"")))[0]:null;
     P._id=mesmo?ant._id:jaTem?jaTem[0]:novoId();
     {const prev=mesmo?ant:jaTem?jaTem[1]:null;if(prev&&!String(P.cep||"").replace(/\D/g,"")&&prev.cep&&dg(prev.uc)===dg(P.uc))P.cep=prev.cep}
     // mesmo cliente gerado de novo sem datasheet: mantém o módulo/inversor de verdade que o projeto já tinha
     // (com registro INMETRO), em vez de estimar pela potência que veio do CRM ou da entrada rápida
-    {const mesmos=Object.values(projects()).filter(x=>x&&dg(x.uc)===dg(P.uc)&&(dg(x.doc)&&dg(x.doc)===dg(P.doc)||String(x.nome||"").trim().toUpperCase()===String(P.nome||"").trim().toUpperCase())).sort((a,b)=>String(b._saved||"").localeCompare(String(a._saved||"")));
+    {const mesmos=Object.values(todos).filter(x=>x&&dg(x.uc)===dg(P.uc)&&(dg(x.doc)&&dg(x.doc)===dg(P.doc)||String(x.nome||"").trim().toUpperCase()===String(P.nome||"").trim().toUpperCase())).sort((a,b)=>String(b._saved||"").localeCompare(String(a._saved||"")));
       if(mesmo)mesmos.unshift(ant);let manteve=false;
       for(const t of ["i","m"]){const prev=dg(P.uc)?mesmos.find(x=>x[t+"Mod"]&&/\d{6}\/\d{4}/.test(String(x[t+"Reg"]||""))):null;
       if(prev&&!dsOk.includes(t)){

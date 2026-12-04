@@ -16,6 +16,16 @@ async function pdfInmetro(reg){
 }
 function projects(){return load("hgo_projects")||{}}
 const novoId=()=>(crypto.randomUUID?crypto.randomUUID():"p"+Date.now());
+// projetos deste aparelho + os da conta que ainda não estão nele (para achar o mesmo cliente feito em outro navegador)
+async function projetosComNuvem(){
+  const all={...projects()};
+  if(!sb)return all;
+  for(let i=0;i<20&&!sessao;i++)await new Promise(r=>setTimeout(r,250));
+  if(!sessao||!navigator.onLine)return all;
+  try{const {data,error}=await sb.from("projetos").select("id,dados,atualizado_em");
+    if(!error&&data)for(const r of data){const l=all[r.id];if(!l||(!l._pendente&&new Date(r.atualizado_em)>new Date(l._saved||0)))all[r.id]={...r.dados,_id:r.id,_saved:r.atualizado_em,_soNuvem:!l}}}catch(e){}
+  return all;
+}
 function semImagemGrande(x){return {...x,planta:x.planta&&x.planta.length<400000?x.planta:""}}
 async function salvarProjeto(silencioso){
   if(!P._id||!/^[0-9a-f-]{36}$/.test(P._id))P._id=novoId();
