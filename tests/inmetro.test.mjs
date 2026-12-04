@@ -166,3 +166,15 @@ test("inversor sem modelo: busca pela marca e potência e preenche modelo e regi
   assert.match(urls[0], /fab=Deye&modelo=&pot=7.3/);
   assert.deepEqual(erros, []);
 });
+
+test("datasheet: modelo com ponto (SUN-10.5K-G) e nome bagunçado do fabricante (rioxxxw) são achados", async () => {
+  const p = await nav.newPage();
+  await p.goto(srv.url + "/"); await p.waitForFunction(() => typeof notaDs === "function");
+  const r = await p.evaluate(() => [
+    notaDs("Deye SUN-10.5K-G", "Deye", nrmInm("SUN-10.5K-G")),
+    notaDs("Deye SUN-10.5K-G.pdf", "Deye", nrmInm("SUN-10.5K-G")),
+    notaDs("TSUN TSUNrioxxxw-120bif-2278-datasheeta580-600a.pdf", "TSUN", nrmInm("RIO600W-120BIF-2278")),
+    notaDs("TSUN TSUNrioxxxw-120bif-2278-datasheeta580-600a.pdf", "TSUN", nrmInm("RIO600W-144BIF-2384")),
+  ]);
+  assert.deepEqual(r, [3, 3, 2, 0]);
+});
