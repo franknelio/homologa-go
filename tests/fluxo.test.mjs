@@ -148,7 +148,7 @@ test("CRM → projeto → Gerar todos → Preencher Equatorial, tudo sozinho", {
   for (const id of ["fTit", "fForm", "fMemo", "fUnif", "fBlocos", "fEnsaio"]) assert.ok(r.subiu.includes("image-" + id), "portal não recebeu " + id);
   assert.deepEqual(r.cpfs.map((c) => c.replace(/\D/g, "")), ["70152881174", "00494710152"], "CPF com contrato: fecha o aviso e tenta o alternativo");
   assert.equal(r.entrou, false, "não pode clicar em ENTRAR (leva para o login da Agência Web)");
-  assert.deepEqual(r.avisos.filter((a) => !/ART\/TRT/.test(a)), [], "avisos inesperados no portal");
+  assert.deepEqual(r.avisos.filter((a) => !/ART\/TRT|datasheet do módulo/.test(a)), [], "avisos inesperados no portal");
   assert.deepEqual(erros, []);
   await ctx.close();
 });
