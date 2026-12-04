@@ -124,7 +124,9 @@ const nomeDs=(fab,mod,ext)=>(`${fab||""} ${mod}`.trim()+(ext||".pdf")).replace(/
 // datasheets guardados na conta (valem em qualquer aparelho, mesmo sem a pasta liberada)
 const dsSalvos=()=>load("hgo_ds")||{};
 const chaveDs=(t,fab,mod)=>"DS|"+t+"|"+nrmInm(fab).slice(0,12)+"|"+nrmInm(mod);
-const notaDs=(nomeArq,fab,alvo)=>{const k=nrmInm(String(nomeArq).replace(/\.[^.]+$/,"")),semFab=k.replace(nrmInm(fab),"");return k.includes(alvo)?3:semFab.length>=6&&alvo.startsWith(semFab)?2:0};
+// nome do fabricante bagunçado ("TSUNrioxxxw-120bif-2278-datasheeta580-600a.pdf"): corta no "datasheet" e xxx vale qualquer potência
+const notaDs=(nomeArq,fab,alvo)=>{const k=nrmInm(String(nomeArq).replace(/\.[^.]+$/,"")),semFab=k.replace(nrmInm(fab),""),base=(nrmInm(fab)?k.split(nrmInm(fab)).join(""):k).split(/DATASHEET|DATASHEE|FICHA/)[0];
+  return k.includes(alvo)?3:semFab.length>=6&&alvo.startsWith(semFab)?2:base.length>=6&&/X{2,4}/.test(base)&&new RegExp("^"+base.replace(/X{2,4}/g,"\\d{2,4}")+"$").test(alvo)?2:0};
 async function datasheetDaConta(t,fab,mod){
   const alvo=nrmInm(mod);let melhor=null,nota=0;
   for(const d of Object.values(dsSalvos()))if(d.t===t){const p=notaDs(d.fab+" "+d.mod,d.fab,alvo);if(p>nota){nota=p;melhor=d}}

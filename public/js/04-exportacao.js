@@ -241,7 +241,8 @@ if(/[?&]ponte=1/.test(location.search))setTimeout(()=>{
     for(const x of activeDocs()){if(tem(new RegExp("^"+NAMES[x.id],"i")))continue;st(`Gerando ${x.short}…`);try{await add(`${NAMES[x.id]}.pdf`,await docPdfBlob(x.id,c))}catch(e){}}
     for(const [t,rot] of [["i","inversor"],["m","modulo"]]){const reg=String(P[t+"Reg"]||"").match(/\d{6}\/\d{4}/)?.[0];if(reg&&!tem(new RegExp("^08_INMETRO_"+rot,"i"))){st(`Baixando INMETRO do ${rot}…`);try{await add(`08_INMETRO_${rot}_${reg.replace("/","-")}.pdf`,await pdfInmetro(reg))}catch(e){falhas.push(`INMETRO do ${rot}: ${e.message}`)}}
       else if(!reg&&t==="i")falhas.push("o projeto está sem o número do registro INMETRO do inversor")}
-    for(const [t,rot] of [["i","inversor"],["m","modulo"]]){if(tem(new RegExp("^12_Datasheet_"+rot,"i")))continue;try{const f=await datasheetNaPasta(t,P[t+"Fab"],P[t+"Mod"]);if(f)await add(`12_Datasheet_${rot}${((f.name.match(/\.[a-z0-9]{2,4}$/i)||[".pdf"])[0]).toLowerCase()}`,f);else if(t==="m")falhas.push(`datasheet do módulo ${P.mFab||""} ${P.mMod||""} não achado (ponha o PDF na pasta Datasheets/Modulos)`)}catch(e){}}
+    for(const [t,rot] of [["i","inversor"],["m","modulo"]]){if(tem(new RegExp("^12_Datasheet_"+rot,"i")))continue;let f=null;try{f=await datasheetNaPasta(t,P[t+"Fab"],P[t+"Mod"]);if(f)await add(`12_Datasheet_${rot}${((f.name.match(/\.[a-z0-9]{2,4}$/i)||[".pdf"])[0]).toLowerCase()}`,f)}catch(e){}
+      if(!f)falhas.push(`datasheet do ${t==="i"?"inversor":"módulo"} ${[P[t+"Fab"],P[t+"Mod"]].filter(Boolean).join(" ")} não está na pasta Datasheets nem na conta: anexe à mão em Documentos adicionais`)}
     return L;
   }
   async function arquivos(pedir){

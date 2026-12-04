@@ -113,10 +113,16 @@ test("CRM → projeto → Gerar todos → Preencher Equatorial, tudo sozinho", {
   await app2.waitForFunction(() => P && P.nome === "LETICIA RODRIGUES DA SILVA" && P.uc, null, { timeout: 60000 });
   assert.ok([id1, "00000000-0000-0000-0000-00000000e620"].includes(await app2.evaluate(() => P._id)), "criou outro projeto para o mesmo cliente");
   assert.deepEqual(await app2.evaluate(() => [P.mP, P.mMod, P.mReg, !!P._equipEst]), [600, "RIO600W-120BIF-2278", "Registro INMETRO nº 014057/2025", false]);
+  // a entrada rápida também passa a dizer 600 W (antes ficava 620 lá e 600 em "Módulos fotovoltaicos")
+  assert.deepEqual(await app2.evaluate(() => [$("#q_mP").value, $("#q_mMod").value]), ["600", "RIO600W-120BIF-2278"]);
   await app2.close();
 
   // 3. Gerar todos: grava na subpasta do cliente sem abrir a janela de escolher pasta
   await app.evaluate(() => document.querySelector("#eqBox")?.remove());
+  // datasheets guardados na pasta Datasheets (o do módulo com o nome bagunçado que veio do fabricante, como o do Elton)
+  await app.evaluate(async () => { const ds = await (await navigator.storage.getDirectory()).getDirectoryHandle("Datasheets", { create: true });
+    for (const [sub, nome] of [["Inversores", "Deye SUN-6K-G05P1-EU-CM2.pdf"], ["Modulos", "TSUN TSUNrioxxxw-120bif-2278-datasheeta580-600a.pdf"]]) {
+      const w = await (await (await ds.getDirectoryHandle(sub, { create: true })).getFileHandle(nome, { create: true })).createWritable(); await w.write("%PDF-1.4 ds"); await w.close() } });
   await app.click("#bAll");
   await app.waitForSelector("#eqBox", { timeout: 90000 });
   const pasta = await app.evaluate(async () => { const raiz = await navigator.storage.getDirectory(); const d = await raiz.getDirectoryHandle("LETICIA RODRIGUES DA SILVA"); const L = []; for await (const [n] of d.entries()) L.push(n); return { L: L.sort(), picker: window.__picker || 0 } });
@@ -135,13 +141,15 @@ test("CRM → projeto → Gerar todos → Preencher Equatorial, tudo sozinho", {
   const r = await eq.evaluate(() => {
     const f = (id) => [...document.getElementById(id).files].map((x) => x.name).join("+");
     return { rtMail: rMail.value, nome: tNome.value, cpf: tCpf.value, rt: rNome.value, disj: disj.value, mail: eMail.value,
-      tit: f("fTit"), proc: f("fProc"), procDoc: f("fProcDoc"), form: f("fForm"), memo: f("fMemo"), unif: f("fUnif"), blocos: f("fBlocos"), ensaio: f("fEnsaio"),
+      tit: f("fTit"), proc: f("fProc"), procDoc: f("fProcDoc"), form: f("fForm"), memo: f("fMemo"), unif: f("fUnif"), blocos: f("fBlocos"), ensaio: f("fEnsaio"), adic: f("fAdic"),
       cpfs: window.__cpfs, entrou: !!window.__entrou, log: document.querySelector("#hgoEqLog").textContent, subiu: [...document.querySelectorAll('input[name^="image-"]')].map((h) => h.name).sort(), avisos: [...document.querySelectorAll("#hgoEqLog div")].map((d) => d.textContent).filter((t) => /^⚠/.test(t)), enviado: !!window.__enviado };
   });
   assert.equal(r.nome, "LETICIA RODRIGUES DA SILVA"); assert.equal(r.cpf, "70152881174"); assert.equal(r.rt, "FRANKNELIO APARECIDO ALVES SILVA"); assert.ok(+r.disj >= 40); assert.equal(r.mail, "solarcityprojetos@gmail.com"); assert.equal(r.rtMail, "solarcityprojetos@gmail.com");
   assert.equal(r.tit, "09_Documento_titular_RG_CNH.jpeg"); assert.equal(r.proc, "10_Procuracao.pdf");
   assert.equal(r.form, "01_Formulario_Solicitacao.pdf"); assert.equal(r.memo, "02_Memorial_Descritivo.pdf"); assert.equal(r.unif, "03_Diagrama_Unifilar.pdf"); assert.equal(r.blocos, "04_Diagrama_de_Blocos.pdf");
   assert.equal(r.ensaio, "08_INMETRO_inversor_000774_2026.pdf", "2a tentativa sobe com nome limpo");
+  // datasheets do módulo e do inversor sempre vão ao portal (Documentos adicionais)
+  assert.match(r.adic, /12_Datasheet_modulo\.pdf/); assert.match(r.adic, /12_Datasheet_inversor\.pdf/);
   assert.match(r.log, /Tentativa 1 falhou/);
   assert.equal(r.enviado, false);
   assert.match(r.log, /Anexado e confirmado pelo portal: 08_INMETRO_inversor/); assert.doesNotMatch(r.log, /NÃO SUBIU/);
