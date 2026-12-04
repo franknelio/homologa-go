@@ -178,11 +178,14 @@ Regras: a conta muitas vezes NÃO está no nome do cliente, por isso não devolv
     // gerou de novo o mesmo cliente (mesma UC) sem anexar o RG/CNH: mantém nome/CPF/RG, o mesmo projeto e os anexos já guardados
     const dg=x=>String(x||"").replace(/\D/g,""),ant=P||{},mesmo=!fDoc&&ant._id&&ant.nome&&dg(Q.uc)&&dg(Q.uc)===dg(ant.uc);
     if(mesmo){for(const k of ["nome","doc","rg","tel"])if(ant[k]&&!Q[k]){Q[k]=ant[k];lidos[k]=ant[k]}confImgs.mesmo=true;aiNote=aiNote.replace(/Sem RG\/CNH:[^.]*\([^)]*\)\. /,"")+"Mesmo cliente: nome, CPF e RG/CNH mantidos do projeto anterior. "}
+    // a fatura não diz a ligação, mas o mesmo cliente já tem projeto (ex. reenvio): usa a ligação dele em vez de parar
+    const todos=await projetosComNuvem();
+    if(!ligLida&&dg(Q.uc)){const pv=Object.values(todos).filter(x=>x&&x.ligacao&&dg(x.uc)===dg(Q.uc)).sort((a,b)=>String(b._saved||"").localeCompare(String(a._saved||"")))[0];
+      if(pv){Q.ligacao=pv.ligacao;if(pv.tensao)Q.tensao=pv.tensao;ligLida=true;aiNote=aiNote.replace(/Não achei na fatura se a ligação[^.]*\. /,"")+`Ligação ${pv.ligacao} mantida do projeto anterior do mesmo cliente. `}}
     // conferência obrigatória do que a IA leu, ao lado das fotos, antes de gerar
     if(docsLer.length){msg("Conferindo os dados lidos…");if(!(await conferirLeitura(Q,lidos,confImgs,ligLida))){msg("Geração cancelada. Corrija os documentos ou os dados e clique em Gerar projeto de novo.");return}}
     P=Q;autoStrings();plantaImg=null;
     // mesmo cliente enviado de novo (CRM ou entrada rápida): atualiza o projeto que já existe em vez de criar uma cópia
-    const todos=await projetosComNuvem();
     const jaTem=!mesmo&&dg(Q.uc)?Object.entries(todos).filter(([,x])=>x&&dg(x.uc)===dg(Q.uc)&&(dg(x.doc)&&dg(x.doc)===dg(Q.doc)||String(x.nome||"").trim().toUpperCase()===String(Q.nome||"").trim().toUpperCase())).sort((a,b)=>String(b[1]._saved||"").localeCompare(String(a[1]._saved||"")))[0]:null;
     P._id=mesmo?ant._id:jaTem?jaTem[0]:novoId();
     {const prev=mesmo?ant:jaTem?jaTem[1]:null;if(prev&&!String(P.cep||"").replace(/\D/g,"")&&prev.cep&&dg(prev.uc)===dg(P.uc))P.cep=prev.cep}

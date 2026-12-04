@@ -87,7 +87,7 @@ ${texto ? "\nTEXTO DO PARECER:\n" + texto : ""}`;
 
 // "classificar" = diz o que é cada arquivo vindo do CRM/WhatsApp, para nunca anexar documento errado
 const CAMPOS_CLS = { tipo: "exatamente uma opção: rg_cnh (RG, CNH ou outro documento de identidade com foto), fatura (conta de energia da Equatorial), procuracao, contrato, outro" };
-const PROMPT_CLS = `A imagem é um arquivo enviado num grupo de WhatsApp de uma venda de energia solar. Diga que documento é. Contrato de venda/prestação de serviço é "contrato", nunca "procuracao".
+const PROMPT_CLS = `A imagem é um arquivo enviado num grupo de WhatsApp de uma venda de energia solar. Diga que documento é. Contrato de venda/prestação de serviço é "contrato", nunca "procuracao". Só é "fatura" a própria conta de energia (com nº da UC/conta contrato, consumo e valor); print de tela de e-mail, de conversa, de site ou de parecer/reprova da Equatorial é "outro".
 - tipo: ${CAMPOS_CLS.tipo}`;
 
 export default async function handler(req, res) {

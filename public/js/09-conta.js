@@ -95,7 +95,7 @@ if(/[?&]crm=1/.test(location.search)&&window.opener){
     return ""};
   async function classifica(f){
     if(!sample||!(f.type.startsWith("image/")||f.type==="application/pdf"))return "";
-    try{const imgs=await fileToImages(f,1);const r=await sample.json("",{images:imgs.slice(0,1),tipo:"classificar"});return ({rg_cnh:"doc",fatura:"fatura",procuracao:"proc",contrato:"contrato"})[String(r.tipo||"").trim()]||""}catch(_){return ""}
+    try{const imgs=await fileToImages(f,1);const r=await sample.json("",{images:imgs.slice(0,1),tipo:"classificar"});return ({rg_cnh:"doc",fatura:"fatura",procuracao:"proc",contrato:"contrato",outro:"outro"})[String(r.tipo||"").trim()]||""}catch(_){return ""}
   }
   // textos do grupo (legendas e respostas como "Geradora"/"Receptora" citando o PDF), na ordem em que chegaram
   const textosCRM=[];
@@ -117,6 +117,8 @@ if(/[?&]crm=1/.test(location.search)&&window.opener){
       if(!f.size){res.erros.push(a.nome+": vazio");continue}
       if(!f.type){const t=mimeDoNome(f.name);if(t)f=new File([f],f.name,{type:t})}
       let p=papelDe(a);if(!p)p=await classifica(f);
+      // "fatura" só pelo nome/marcação do grupo não basta: print do e-mail da reprova da Equatorial chegava como conta de energia
+      else if(p==="fatura"&&/^image\//.test(f.type)){const q=await classifica(f);if(q==="outro")p="outro"}
       if(p==="doc"&&!$("#q_docTit").files.length&&!usados.doc){arquivoNoCampo("#q_docTit",f);usados.doc++;res.doc++}
       else if(p==="fatura"){const r=rotuloConta(a);
         if(r==="rec")addRatFiles([f],true);else{addFiles([f]);if(r==="ger")qGerFile=f}

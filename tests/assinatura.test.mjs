@@ -30,11 +30,16 @@ test("assinatura em PNG de paleta: diagramas saem assinados e conferidos; sem as
     const velho = { nome: "04_Diagrama_de_Blocos.pdf", buf: await new jspdf.jsPDF().output("blob").arrayBuffer() };
     const novo = { nome: "03_Diagrama_Unifilar.pdf", buf: await (await docPdfBlob("unif", calc())).arrayBuffer() };
     o.trava = semAssinatura([velho, novo, { nome: "08_INMETRO_inversor_1.pdf", buf: velho.buf }]).map((x) => x.nome);
+    // PDF feito antes de mudar o módulo (ex. 620 → 600 W) é "desatualizado" e a trava gera de novo
+    const antes = await (await docPdfBlob("unif", calc())).arrayBuffer(); const mP0 = P.mP; P.mP = 620;
+    o.desatualizado = [pdfAtual(antes), semAssinatura([{ nome: "03_Diagrama_Unifilar.pdf", buf: antes }]).length]; P.mP = mP0;
+    // conferência final: projeto de exemplo sem procuração, datasheets e CNH do RT é barrado
+    o.bloqueios = conferenciaFinal(["01_Formulario_Solicitacao.pdf"]).length > 5;
     // sem assinatura cadastrada: nenhum documento passa
     assinRT = ""; o.semAssin = pdfConferido(await (await docPdfBlob("blocos", calc())).arrayBuffer());
     return o;
   }, PALETA);
   assert.deepEqual(r, { paletaLida: false, form: true, memo: true, unif: true, blocos: true, planta: true, placa: true, benef: true,
-    imagemNoBlocos: true, assinaturaConvertida: true, trava: ["04_Diagrama_de_Blocos.pdf"], semAssin: false });
+    imagemNoBlocos: true, assinaturaConvertida: true, trava: ["04_Diagrama_de_Blocos.pdf"], desatualizado: [false, 1], bloqueios: true, semAssin: false });
   assert.deepEqual(erros, []);
 });

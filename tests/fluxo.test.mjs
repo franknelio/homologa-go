@@ -119,6 +119,8 @@ test("CRM → projeto → Gerar todos → Preencher Equatorial, tudo sozinho", {
 
   // 3. Gerar todos: grava na subpasta do cliente sem abrir a janela de escolher pasta
   await app.evaluate(() => document.querySelector("#eqBox")?.remove());
+  // CNH do RT guardada na conta (vira o 11_Documento_procurador_RT)
+  await app.evaluate(() => kv("put", "docRT", { nome: "CNH_RT.pdf", url: "data:application/pdf;base64," + btoa("%PDF-1.4 cnh rt") }));
   // datasheets guardados na pasta Datasheets (o do módulo com o nome bagunçado que veio do fabricante, como o do Elton)
   await app.evaluate(async () => { const ds = await (await navigator.storage.getDirectory()).getDirectoryHandle("Datasheets", { create: true });
     for (const [sub, nome] of [["Inversores", "Deye SUN-6K-G05P1-EU-CM2.pdf"], ["Modulos", "TSUN TSUNrioxxxw-120bif-2278-datasheeta580-600a.pdf"]]) {

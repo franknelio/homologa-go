@@ -75,6 +75,11 @@ function tracoNoCanvas(canvas,sh,k){const r0=sh.getBoundingClientRect(),g=canvas
 const pdfLatin=buf=>{const u=new Uint8Array(buf);let s="";for(let i=0;i<u.length;i+=65536)s+=String.fromCharCode.apply(null,u.subarray(i,i+65536));return s};
 // o PDF passou na conferência da assinatura?
 const pdfConferido=buf=>pdfLatin(buf).includes(MARCA_ASSIN);
+// "impressão digital" dos dados que aparecem nos documentos: PDF antigo da pasta (feito antes de mudar módulo, potência, endereço…)
+// não bate e é gerado de novo antes de subir (ex. diagrama com 620 W e projeto com 600 W)
+function impressaoProj(){const k=["nome","doc","uc","end","bairro","cidade","cep","iFab","iMod","iP","iQ","iReg","mFab","mMod","mP","mQ","mReg","disj","ligacao","tensao","modalidade","benef","rtNome","rtReg","rtArt"].map(x=>String(P[x]??"")).join("|")+"|"+assinRT.length;
+  let h=5381;for(let i=0;i<k.length;i++)h=((h<<5)+h+k.charCodeAt(i))>>>0;return "HGO-PROJ-"+h.toString(36)}
+const pdfAtual=buf=>pdfLatin(buf).includes(impressaoProj());
 const docDoArquivo=nome=>{const k=Object.keys(NAMES).find(id=>new RegExp("^"+NAMES[id],"i").test(nome));return k&&DOCS_ASSIN.includes(k)?k:null};
 async function docPdfBlob(id,c,{vetor=true}={}){
   const {jsPDF}=window.jspdf;
@@ -105,12 +110,30 @@ async function docPdfBlob(id,c,{vetor=true}={}){
     // desenho vetorial: a imagem da assinatura (com o tamanho dela) tem que estar dentro do PDF
     let ok=rasterOk>0;
     if(!ok&&vetorAssin&&dim){const t=pdf.output();ok=t.includes("/Width "+dim.w+"\n")&&t.includes("/Height "+dim.h+"\n")}
-    if(ok)pdf.setProperties({keywords:MARCA_ASSIN});
-  }
+    if(ok)pdf.setProperties({keywords:MARCA_ASSIN+" "+impressaoProj()});
+  }else pdf.setProperties({keywords:impressaoProj()});
   return pdf.output("blob");
 }
 // confere os documentos já prontos (da pasta ou gerados agora); devolve os que estão sem assinatura conferida
-function semAssinatura(lista){return lista.filter(x=>docDoArquivo(x.nome)&&/\.pdf$/i.test(x.nome)&&!pdfConferido(x.buf))}
+function semAssinatura(lista){return lista.filter(x=>docDoArquivo(x.nome)&&/\.pdf$/i.test(x.nome)&&(!pdfConferido(x.buf)||!pdfAtual(x.buf)))}
+/* ---------- CONFERÊNCIA FINAL antes de subir na Equatorial ----------
+   Tudo o que já causou reprova ou envio incompleto vira bloqueio (⛔): o favorito mostra "NÃO ENVIE AINDA".
+   nomes = arquivos que vão para o portal. */
+function conferenciaFinal(nomes,c=calc()){
+  const tem=re=>nomes.some(x=>re.test(x)),b=[];
+  for(const d of activeDocs())if(d.id!=="check"&&!tem(new RegExp("^"+NAMES[d.id],"i")))b.push(`falta o ${d.t.toLowerCase()} (${NAMES[d.id]})`);
+  if(!tem(/^08_INMETRO_inversor/i))b.push("falta o relatório de ensaio (INMETRO do inversor)");
+  if(!tem(/^09_Documento_(titular|cliente)/i))b.push("falta o RG/CNH do titular");
+  if(!tem(/^10_Procuracao/i))b.push("falta a procuração do cliente");
+  if(!tem(/^11_Documento_procurador/i))b.push("falta o documento do procurador (CNH do RT)");
+  if(!tem(/^12_Datasheet_modulo/i))b.push("falta o datasheet do módulo");
+  if(!tem(/^12_Datasheet_inversor/i))b.push("falta o datasheet do inversor");
+  if(P._equipEst)b.push("módulo ou inversor estimado pela potência (sem datasheet): confira a seção de equipamentos");
+  for(const [t,r] of [["i","inversor"],["m","módulo"]])if(!/\d{6}\/\d{4}/.test(String(P[t+"Reg"]||"")))b.push(`sem o registro INMETRO do ${r}`);
+  if(!assinRT)b.push("nenhuma assinatura do RT cadastrada");
+  try{for(const x of checks(c))if(x[0]==="bad")b.push(String(x[1]).replace(/<[^>]+>/g,""))}catch(e){}
+  return b.map(x=>"⛔ "+x);
+}
 function svgOf(id,c){const html=BUILD[id](c)[0];const m=html.match(/<svg[\s\S]*<\/svg>/);return m?m[0].replace('width="1123" height="794"','width="2400" height="1697"'):""}
 function xlsxBlob(c){
   const rows=[
@@ -284,11 +307,14 @@ if(/[?&]ponte=1/.test(location.search))setTimeout(()=>{
     // TRAVA DA ASSINATURA: confere um por um os documentos que vão para a Equatorial.
     // Sem a assinatura do RT conferida (arquivo antigo da pasta ou que saiu sem ela): gera de novo agora;
     // se ainda assim não sair assinado, o arquivo NÃO vai para o portal e aparece "NÃO ENVIE AINDA".
-    for(const x of semAssinatura(L)){const id=docDoArquivo(x.nome),dc=DOCS.find(k=>k.id===id);st(`Conferindo a assinatura: ${dc.short}…`);
+    for(const x of semAssinatura(L)){const id=docDoArquivo(x.nome),dc=DOCS.find(k=>k.id===id);st(`Conferindo ${dc.short} (assinatura e dados atuais)…`);
       let ok=false;try{const bl=await docPdfBlob(id,c),buf=await bl.arrayBuffer();
         if(pdfConferido(buf)){ok=true;const nome=`${NAMES[id]}.pdf`;L.splice(L.indexOf(x),1,{nome,tipo:"application/pdf",data:Date.now(),buf});
           if(d)try{if(x.nome!==nome)await d.removeEntry(x.nome).catch(()=>{});const w=await (await d.getFileHandle(nome,{create:true})).createWritable();await w.write(bl);await w.close()}catch(e){}}}catch(e){}
-      if(!ok){L.splice(L.indexOf(x),1);falhas.push(`${dc.short} SEM a assinatura do RT (${assinRT?"a assinatura não entrou no PDF":"nenhuma assinatura cadastrada no HomologaGO"}): o arquivo não foi enviado ao portal`)}}
+      if(!ok){L.splice(L.indexOf(x),1);falhas.push(`⛔ ${dc.short} SEM a assinatura do RT (${assinRT?"a assinatura não entrou no PDF":"nenhuma assinatura cadastrada no HomologaGO"}): o arquivo não foi enviado ao portal`)}}
+    // documento que não é do projeto (pasta de outro cliente, cópia antiga) não sobe
+    for(const x of [...L])if(docDoArquivo(x.nome)&&!pdfAtual(x.buf)){L.splice(L.indexOf(x),1)}
+    falhas.push(...conferenciaFinal(L.map(x=>x.nome),c).filter(f=>!falhas.some(g=>g.includes(f.slice(2)))));
     return L;
   }
   async function enviar(pedir){
@@ -375,6 +401,9 @@ $("#bAll").addEventListener("click",async()=>{
     }
   }catch(err){erros.push(err.message)}
   finally{
+    // conferência final: o que impediria subir na Equatorial aparece aqui e o passo a passo de envio não abre
+    let bloq=[];try{bloq=conferenciaFinal([...salvos,...pendentes.map(x=>x[0])],c).filter(f=>!/assinatura do RT cadastrada/.test(f)||!semAss.length)}catch(e){}
+    if(bloq.length){semAss.push("conferência");erros.unshift("⛔ NÃO SUBA NA EQUATORIAL AINDA. Conferência final:\n  "+bloq.join("\n  "))}
     b.disabled=false;b.textContent="Gerar todos os documentos";
     const res=`${salvos.length?`Salvos${destino_ok(salvos)}: ${salvos.join(", ")}.`:"Nenhum arquivo foi salvo."}${erros.length?`\n\nProblemas:\n- ${erros.join("\n- ")}`:""}`;
     if(erros.length||!salvos.length)alert(res);else toast(`${salvos.length} arquivos salvos na pasta "${nomePasta()}"`);

@@ -236,7 +236,8 @@
     for (const t of faltando) falhou.push(t.replace(/^N\u00e3o achei na pasta o arquivo para /, "sem arquivo para "));
     for (const t of D.falhas || []) log("\u26a0 HomologaGO: " + t, "#c00");
     // trava da assinatura: documento sem assinatura do RT conferida nao foi mandado e impede o envio
-    for (const t of D.falhas || []) if (/SEM a assinatura/.test(t)) falhou.push(t + " (no HomologaGO, confira a assinatura do RT e clique em Gerar todos)");
+    // conferencia final do HomologaGO: tudo que comeca com o sinal de bloqueio impede o envio
+    for (const t of D.falhas || []) if (/^\u26d4|SEM a assinatura/.test(t)) falhou.push(t.replace(/^\u26d4\s*/, "") + " (corrija no HomologaGO e clique em Gerar todos)");
     if (falhou.length) {
       // destaca na pagina o(s) campo(s) que nao subiram e mostra uma faixa vermelha fixa no topo
       for (const i of campoFalho) { const box = i.closest("div") || i; box.style.outline = "3px solid #c00"; box.style.background = "#fee" }
