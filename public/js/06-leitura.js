@@ -124,7 +124,7 @@ $("#qGo").addEventListener("click",async()=>{
   try{
     const rt=load("hgo_rt")||{};
     const Q={...BLANK,...rt,projeto:"Novo projeto",dataDoc:new Date().toISOString().slice(0,10)};
-    let found=0,aiNote="",ligLida=false,lidos={},confImgs={doc:[],fat:[]};
+    let found=0,aiNote="",ligLida=false,lidos={},confImgs={doc:[],fat:[]},idOk=true;
     const fDoc=$("#q_docTit").files[0],docsLer=[...(fDoc?[fDoc]:[]),...qFiles];
     if(docsLer.length&&sample){
       msg("Preparando documentos…");
@@ -139,7 +139,9 @@ Regras: a conta muitas vezes NÃO está no nome do cliente, por isso não devolv
       const out={};lidos=out;confImgs={doc:imgsDoc,fat:imgs};
       // 1) RG/CNH: só nome, CPF/CNPJ e RG
       if(imgsDoc.length){msg("Lendo o RG/CNH…");
-        try{const r=await sample.json("",{images:imgsDoc.slice(0,max),tipo:"identidade"});for(const k of ["nome","doc","rg"])if(r&&r[k])out[k]=r[k]}catch(e){aiNote+=`RG/CNH não lido (${e.message}). `}}
+        try{const r=await sample.json("",{images:imgsDoc.slice(0,max),tipo:"identidade"});for(const k of ["nome","doc","rg"])if(r&&r[k])out[k]=r[k]}catch(e){aiNote+=`RG/CNH não lido (${e.message}). `}
+        // nada de nome/CPF: o arquivo do quadro 1 não é RG/CNH (ex. o robô pôs a foto da fatura ali); não é guardado como documento do titular
+        if(!out.nome&&!out.doc){idOk=false;aiNote+=`O arquivo ${fDoc?fDoc.name:""} do quadro 1 não parece RG/CNH. `}}
       // 2) fatura: endereço, UC, classe, ligação, consumo (nunca nome/CPF)
       for(let i=0;i<imgs.length;i+=max){
         msg(`Lendo a fatura${imgs.length>max?` (${i/max+1}/${Math.ceil(imgs.length/max)})`:""}…`);
@@ -182,6 +184,9 @@ Regras: a conta muitas vezes NÃO está no nome do cliente, por isso não devolv
     const todos=await projetosComNuvem();
     if(!ligLida&&dg(Q.uc)){const pv=Object.values(todos).filter(x=>x&&x.ligacao&&dg(x.uc)===dg(Q.uc)).sort((a,b)=>String(b._saved||"").localeCompare(String(a._saved||"")))[0];
       if(pv){Q.ligacao=pv.ligacao;if(pv.tensao)Q.tensao=pv.tensao;ligLida=true;aiNote=aiNote.replace(/Não achei na fatura se a ligação[^.]*\. /,"")+`Ligação ${pv.ligacao} mantida do projeto anterior do mesmo cliente. `}}
+    // RG/CNH não lido, mas o mesmo cliente (mesma UC) já tem projeto: nome, CPF e RG vêm dele e o RG/CNH guardado continua valendo
+    if((!Q.nome||!Q.doc)&&dg(Q.uc)){const pv=Object.values(todos).filter(x=>x&&x.nome&&x.doc&&dg(x.uc)===dg(Q.uc)).sort((a,b)=>String(b._saved||"").localeCompare(String(a._saved||"")))[0];
+      if(pv){for(const k of ["nome","doc","rg","tel"])if(pv[k]&&!Q[k]){Q[k]=pv[k];lidos[k]=pv[k]}confImgs.mesmo=true;aiNote+=`Nome, CPF e RG de ${pv.nome} mantidos do projeto anterior (mesma UC). `}}
     // conferência obrigatória do que a IA leu, ao lado das fotos, antes de gerar
     if(docsLer.length){msg("Conferindo os dados lidos…");if(!(await conferirLeitura(Q,lidos,confImgs,ligLida))){msg("Geração cancelada. Corrija os documentos ou os dados e clique em Gerar projeto de novo.");return}}
     P=Q;autoStrings();plantaImg=null;
@@ -200,7 +205,7 @@ Regras: a conta muitas vezes NÃO está no nome do cliente, por isso não devolv
         dsOk.push(t);manteve=true;
         aiNote+=`${nome} ${prev[t+"Fab"]||""} ${prev[t+"Mod"]} mantido do projeto anterior${potNova&&potAnt&&potNova!==potAnt?` (${fmt(potAnt,t==="i"?1:0)} ${t==="i"?"kW":"W"}; a entrada dizia ${fmt(potNova,t==="i"?1:0)}, corrija lá e no CRM)`:""}. `}}
       if(manteve){P._equipEst=dsOk.length<2;autoStrings()}}
-    store("hgo_current",P);if(artArq){kv("put","art:"+P._id,artArq).catch(()=>{});anexoPut(P._id,"art",{tipo:"application/pdf",...artArq}).catch(()=>{})}{const id=P._id,novos=[];for(const [k,el] of [["docTit",$("#q_docTit")],["proc",$("#q_proc")],["procDoc",$("#q_procDoc")]])if(el.files[0]){novos.push([k,el.files[0]]);el.value=""}qFiles.forEach((f,i)=>novos.push(["doc"+(i+1),f]));if(qModSel!=="Autoconsumo local")[...$("#q_rat").files].forEach((f,i)=>novos.push(["rat"+(i+1),f]));P._anexos=mesmo?{...(ant._anexos||{})}:{};novos.forEach(([k,f])=>P._anexos[k]=f.name);Promise.all(novos.map(async([k,f])=>anexoPut(id,k,{nome:f.name,tipo:f.type,buf:await f.arrayBuffer()}))).catch(()=>{})}buildFormFresh();currentDoc="form";render();salvarProjeto(true);
+    store("hgo_current",P);if(artArq){kv("put","art:"+P._id,artArq).catch(()=>{});anexoPut(P._id,"art",{tipo:"application/pdf",...artArq}).catch(()=>{})}{const id=P._id,novos=[];for(const [k,el] of [...(idOk?[["docTit",$("#q_docTit")]]:[]),["proc",$("#q_proc")],["procDoc",$("#q_procDoc")]])if(el.files[0]){novos.push([k,el.files[0]]);el.value=""}qFiles.forEach((f,i)=>novos.push(["doc"+(i+1),f]));if(qModSel!=="Autoconsumo local")[...$("#q_rat").files].forEach((f,i)=>novos.push(["rat"+(i+1),f]));P._anexos=mesmo?{...(ant._anexos||{})}:{};novos.forEach(([k,f])=>P._anexos[k]=f.name);Promise.all(novos.map(async([k,f])=>anexoPut(id,k,{nome:f.name,tipo:f.type,buf:await f.arrayBuffer()}))).catch(()=>{})}buildFormFresh();currentDoc="form";render();salvarProjeto(true);
     ["i","m"].forEach(t=>{if(P[t+"Fab"]&&P[t+"Mod"])buscarInmetro(t)});
     plantaAuto(true);
     const contas=qModSel!=="Autoconsumo local"?[...$("#q_rat").files]:[];
