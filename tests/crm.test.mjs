@@ -65,3 +65,17 @@ test("duas contas sem rótulo: pergunta qual é a geradora e manda a outra para 
   const r = await app.evaluate(async () => [await window.__r, qFiles.map((f) => f.name), [...document.querySelector("#q_rat").files].map((f) => f.name), qModSel]);
   assert.deepEqual(r, [true, ["conta_B.pdf"], ["conta_A.pdf"], "Autoconsumo remoto"]);
 });
+
+test("cliente que já tem projeto (Manoel): o que o CRM não mandou vem do projeto existente", async () => {
+  const [app2] = await Promise.all([ctx.waitForEvent("page"), crm.evaluate((u) => { window.__app2 = window.open(u + "/?crm=1") }, base)]);
+  await app2.waitForFunction(() => typeof achaArquivos === "undefined" && typeof calc === "function");
+  await app2.evaluate(() => { sessao = { user: { id: "u1" }, access_token: "x" };
+    const a = projects(); a["00000000-0000-0000-0000-0000000000aa"] = { ...EXAMPLE, _id: "00000000-0000-0000-0000-0000000000aa", nome: "MANOEL ISIDORO DE CAMPOS", doc: "520.716.931-91", uc: "4.304.947.012-30",
+      iFab: "Growatt", iMod: "MID 20KTL3-X2", iP: 20, iQ: 1, mFab: "ERA SOLAR", mMod: "ERA-RA72HC", mP: 610, mQ: 32, modalidade: "Autoconsumo local", lat: -16.36, lon: -49.51, _saved: new Date().toISOString() };
+    store("hgo_projects", a) });
+  await crm.evaluate((base) => { window.__app2.postMessage({ tipo: "hgo-crm-dados", dados: { cliente: "Manoel Isidorio", iP: 20 }, arquivos: [] }, base) }, base);
+  await app2.waitForFunction(() => /Projeto que já existe/.test(document.querySelector("#crmAviso")?.textContent || "") || /Falta/.test(document.querySelector("#crmAviso")?.textContent || ""), null, { timeout: 15000 });
+  const r = await app2.evaluate(() => [$("#q_mP").value, $("#q_mQ").value, $("#q_mMod").value, $("#q_iMod").value, qModSel, !!$("#q_loc").value]);
+  assert.deepEqual(r, ["610", "32", "ERA-RA72HC", "MID 20KTL3-X2", "Autoconsumo local", true]);
+  await app2.close();
+});

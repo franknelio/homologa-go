@@ -160,6 +160,15 @@ if(/[?&]crm=1/.test(location.search)&&window.opener){
           poe("#q_iP",d.iP);poe("#q_iQ",d.iQ||1);poe("#q_mP",d.mP);poe("#q_mQ",d.mQ);poe("#q_iFab",d.iFab);poe("#q_iMod",d.iMod);poe("#q_mFab",d.mFab);poe("#q_mMod",d.mMod);
         }catch(_){}
       }
+      // cliente que já tem projeto no HomologaGO (ex. reenvio depois de reprova): o que o CRM não mandou
+      // (módulo, quantidade, inversor, localização, modalidade) vem do projeto que já existe, e ele é atualizado
+      {const ex=projetoDoCliente(d);
+        if(ex){const usou=[];
+          for(const k of ["iP","iQ","mP","mQ","iFab","iMod","mFab","mMod"])if((d[k]==null||d[k]===""||(/P|Q$/.test(k)&&!n(d[k])))&&ex[k]!=null&&ex[k]!==""){d[k]=ex[k];usou.push(k)}
+          poe("#q_iP",d.iP);poe("#q_iQ",d.iQ||1);poe("#q_mP",d.mP);poe("#q_mQ",d.mQ);poe("#q_iFab",d.iFab);poe("#q_iMod",d.iMod);poe("#q_mFab",d.mFab);poe("#q_mMod",d.mMod);
+          if(!$("#q_loc").value.trim()){const l=ex.loc||(n(ex.lat)&&n(ex.lon)?`${ex.lat}, ${ex.lon}`:"");if(l)poe("#q_loc",l)}
+          if(!d.modalidade&&ex.modalidade&&MODS.includes(ex.modalidade))d.modalidade=ex.modalidade;
+          aviso("📥 Recebido do CRM: "+nomeCRM+". Projeto que já existe: "+ex.nome+(usou.length?" (equipamentos que o CRM não mandou vieram dele)":"")+".")}}
       if(d.modalidade&&MODS.includes(d.modalidade)){qModSel=d.modalidade;desenharQMod()}
       // o CRM manda os dados na hora e os documentos do grupo logo depois ("hgo-crm-arquivos"), quando termina de baixar
       const diag=!arqs.length?" Aguardando os documentos do grupo que o CRM está baixando…":r.erros.length?` (não abri: ${r.erros.join("; ")})`:"";
@@ -170,6 +179,17 @@ if(/[?&]crm=1/.test(location.search)&&window.opener){
       if(!falta.length&&qModSel){setTimeout(()=>$("#qGo").click(),400)}
     }catch(er){aviso("Não consegui usar os dados do CRM: "+er.message)}
   });
+  // projeto já existente do mesmo cliente: CPF, UC ou nome (o nome do CRM pode vir curto ou com uma letra trocada: "Manoel Isidorio")
+  function projetoDoCliente(d){
+    const dg=x=>String(x||"").replace(/\D/g,""),cpf=dg(d.cpf||d.doc||d.cpfCnpj),uc=dg(d.uc),
+      tk=x=>String(x||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Z ]/g," ").split(/\s+/).filter(w=>w.length>2&&!/^(DOS|DAS)$/.test(w)),
+      perto=(a,b)=>{if(a===b)return true;if(Math.abs(a.length-b.length)>1||a.length<4)return false;let i=0,j=0,e=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++e>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return e+(a.length-i)+(b.length-j)<=1},
+      alvo=tk(d.cliente||d.nome);
+    const nota=x=>{if(!x||!x.nome)return 0;if(cpf.length>=11&&dg(x.doc)===cpf)return 3;if(uc.length>=6&&dg(x.uc)===uc)return 3;
+      const t=tk(x.nome);if(alvo.length<2||!perto(alvo[0],t[0]||""))return 0;return alvo.slice(1).every(w=>t.slice(1).some(v=>perto(w,v)))?2:0};
+    const L=Object.values(projects()).map(x=>[nota(x),x]).filter(([s])=>s>0).sort((a,b)=>b[0]-a[0]||String(b[1]._saved||"").localeCompare(String(a[1]._saved||"")));
+    return L.length?L[0][1]:null;
+  }
   let crmJanela=null,crmOrigem="";
   function botaoCRM(){
     if($("#bCRM"))return;
