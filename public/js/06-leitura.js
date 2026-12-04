@@ -169,6 +169,7 @@ Regras: a conta muitas vezes NÃO está no nome do cliente, por isso não devolv
     // sem datasheet: usa a biblioteca de equipamentos (pelo modelo, ou pela potência quando só há um equipamento com ela)
     for(const t of ["i","m"])if(!dsOk.includes(t)){const e=equipDaBiblioteca(t,t==="i"?iP:mP,$(`#q_${t}Fab`).value.trim(),$(`#q_${t}Mod`).value.trim());
       if(e){const {[t+"P"]:_p,...resto}=e;Object.assign(Q,resto);dsOk.push(t);aiNote+=`${t==="i"?"Inversor":"Módulo"} ${e[t+"Fab"]||""} ${e[t+"Mod"]} preenchido pela sua biblioteca de equipamentos. `}}
+    const artNova=!!$("#q_dsA").files[0];
     if($("#q_dsA").files[0]){msg("Lendo a ART/TRT…");await guardarArt($("#q_dsA").files[0]);try{const rt=await lerDatasheet("a",$("#q_dsA").files[0]);Object.assign(Q,rt);guardarRT(Q);aiNote+="ART/TRT lida. "}catch(e){aiNote+=`ART/TRT não lida (${e.message}). `}}
     ["iFab","iMod","mFab","mMod"].forEach(k=>{const v=$("#q_"+k).value.trim();if(v||Q[k]==null)Q[k]=v});
     if(dsPasta.length)aiNote+=`Datasheet ${dsPasta.map(t=>t==="i"?"do inversor":"do módulo").join(" e ")} guardado lido automaticamente. `;
@@ -194,6 +195,9 @@ Regras: a conta muitas vezes NÃO está no nome do cliente, por isso não devolv
     const jaTem=!mesmo&&dg(Q.uc)?Object.entries(todos).filter(([,x])=>x&&dg(x.uc)===dg(Q.uc)&&(dg(x.doc)&&dg(x.doc)===dg(Q.doc)||String(x.nome||"").trim().toUpperCase()===String(Q.nome||"").trim().toUpperCase())).sort((a,b)=>String(b[1]._saved||"").localeCompare(String(a[1]._saved||"")))[0]:null;
     P._id=mesmo?ant._id:jaTem?jaTem[0]:novoId();
     {const prev=mesmo?ant:jaTem?jaTem[1]:null;if(prev&&!String(P.cep||"").replace(/\D/g,"")&&prev.cep&&dg(prev.uc)===dg(P.uc))P.cep=prev.cep}
+    // reenvio do mesmo cliente: o que a leitura nova não trouxe (nº da TRT, disjuntor conferido, rateio, anexos já guardados) continua o do projeto que já existe
+    const prevProj=mesmo?ant:jaTem?jaTem[1]:null;
+    if(prevProj&&dg(prevProj.uc)===dg(P.uc))for(const [k,v] of Object.entries(prevProj))if(!/^_/.test(k)&&k!=="planta"&&(P[k]==null||P[k]==="")&&v!=null&&v!=="")P[k]=v;
     // mesmo cliente gerado de novo sem datasheet: mantém o módulo/inversor de verdade que o projeto já tinha
     // (com registro INMETRO), em vez de estimar pela potência que veio do CRM ou da entrada rápida
     {const mesmos=Object.values(todos).filter(x=>x&&dg(x.uc)===dg(P.uc)&&(dg(x.doc)&&dg(x.doc)===dg(P.doc)||String(x.nome||"").trim().toUpperCase()===String(P.nome||"").trim().toUpperCase())).sort((a,b)=>String(b._saved||"").localeCompare(String(a._saved||"")));
@@ -205,7 +209,7 @@ Regras: a conta muitas vezes NÃO está no nome do cliente, por isso não devolv
         dsOk.push(t);manteve=true;
         aiNote+=`${nome} ${prev[t+"Fab"]||""} ${prev[t+"Mod"]} mantido do projeto anterior${potNova&&potAnt&&potNova!==potAnt?` (${fmt(potAnt,t==="i"?1:0)} ${t==="i"?"kW":"W"}; a entrada dizia ${fmt(potNova,t==="i"?1:0)}, corrija lá e no CRM)`:""}. `}}
       if(manteve){P._equipEst=dsOk.length<2;autoStrings()}}
-    store("hgo_current",P);if(artArq){kv("put","art:"+P._id,artArq).catch(()=>{});anexoPut(P._id,"art",{tipo:"application/pdf",...artArq}).catch(()=>{})}{const id=P._id,novos=[];for(const [k,el] of [...(idOk?[["docTit",$("#q_docTit")]]:[]),["proc",$("#q_proc")],["procDoc",$("#q_procDoc")]])if(el.files[0]){novos.push([k,el.files[0]]);el.value=""}qFiles.forEach((f,i)=>novos.push(["doc"+(i+1),f]));if(qModSel!=="Autoconsumo local")[...$("#q_rat").files].forEach((f,i)=>novos.push(["rat"+(i+1),f]));P._anexos=mesmo?{...(ant._anexos||{})}:{};novos.forEach(([k,f])=>P._anexos[k]=f.name);Promise.all(novos.map(async([k,f])=>anexoPut(id,k,{nome:f.name,tipo:f.type,buf:await f.arrayBuffer()}))).catch(()=>{})}buildFormFresh();currentDoc="form";render();salvarProjeto(true);
+    store("hgo_current",P);if(!artNova)artArq=null;if(artArq){kv("put","art:"+P._id,artArq).catch(()=>{});anexoPut(P._id,"art",{tipo:"application/pdf",...artArq}).catch(()=>{})}{const id=P._id,novos=[];for(const [k,el] of [...(idOk?[["docTit",$("#q_docTit")]]:[]),["proc",$("#q_proc")],["procDoc",$("#q_procDoc")]])if(el.files[0]){novos.push([k,el.files[0]]);el.value=""}qFiles.forEach((f,i)=>novos.push(["doc"+(i+1),f]));if(qModSel!=="Autoconsumo local")[...$("#q_rat").files].forEach((f,i)=>novos.push(["rat"+(i+1),f]));P._anexos=prevProj?{...(prevProj._anexos||{})}:{};novos.forEach(([k,f])=>P._anexos[k]=f.name);Promise.all(novos.map(async([k,f])=>anexoPut(id,k,{nome:f.name,tipo:f.type,buf:await f.arrayBuffer()}))).catch(()=>{})}buildFormFresh();currentDoc="form";render();salvarProjeto(true);if(!artNova)carregarArt().catch(()=>{});
     ["i","m"].forEach(t=>{if(P[t+"Fab"]&&P[t+"Mod"])buscarInmetro(t)});
     plantaAuto(true);
     const contas=qModSel!=="Autoconsumo local"?[...$("#q_rat").files]:[];
