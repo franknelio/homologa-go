@@ -79,3 +79,21 @@ test("cliente que já tem projeto (Manoel): o que o CRM não mandou vem do proje
   assert.deepEqual(r, ["610", "32", "ERA-RA72HC", "MID 20KTL3-X2", "Autoconsumo local", true]);
   await app2.close();
 });
+
+test("CRM manda a fatura marcada como RG (Elmy): abre o projeto que já existe, completo, em vez de um em branco", async () => {
+  const [app3] = await Promise.all([ctx.waitForEvent("page"), crm.evaluate((u) => { window.__app3 = window.open(u + "/?crm=1") }, base)]);
+  await app3.waitForFunction(() => typeof achaArquivos === "undefined" && typeof calc === "function");
+  await app3.evaluate(() => { sessao = { user: { id: "u1" }, access_token: "x" };
+    const a = projects(); a["00000000-0000-0000-0000-0000000000bb"] = { ...EXAMPLE, _id: "00000000-0000-0000-0000-0000000000bb", nome: "ELMY ALVES PEREIRA", doc: "111.444.777-35", uc: "1.234.567.890-12",
+      iFab: "Growatt", iMod: "MIN 5000TL-X", iP: 5, iQ: 1, mFab: "ERA SOLAR", mMod: "ERA-RA72HC", mP: 610, mQ: 10, modalidade: "Autoconsumo local", lat: -16.36, lon: -49.51, _saved: new Date().toISOString() };
+    store("hgo_projects", a) });
+  await crm.evaluate((base) => { window.__app3.postMessage({ tipo: "hgo-crm-dados", dados: { cliente: "ELMY ALVES PEREIRA" }, arquivos: [] }, base) }, base);
+  await app3.waitForFunction(() => /Projeto que já existe|Falta|Aguardando/.test(document.querySelector("#crmAviso")?.textContent || ""), null, { timeout: 15000 });
+  // ainda esperando os arquivos do grupo: não troca de projeto
+  assert.notEqual(await app3.evaluate(() => P._id), "00000000-0000-0000-0000-0000000000bb");
+  await crm.evaluate((base) => { window.__app3.postMessage({ tipo: "hgo-crm-arquivos", arquivos: [{ nome: "procuracao.pdf", papel: "procuracao", dataUrl: "data:application/pdf;base64,JVBERiBw" }] }, base) }, base);
+  await app3.waitForFunction(() => /abri o projeto que já existe/.test(document.querySelector("#crmAviso")?.textContent || ""), null, { timeout: 15000 });
+  const r = await app3.evaluate(() => [P._id, P.nome, P.doc, P.iMod, $("#form").querySelector("[name=nome],#f_nome")?.value || P.nome]);
+  assert.deepEqual(r.slice(0, 4), ["00000000-0000-0000-0000-0000000000bb", "ELMY ALVES PEREIRA", "111.444.777-35", "MIN 5000TL-X"]);
+  await app3.close();
+});

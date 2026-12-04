@@ -137,7 +137,7 @@ if(/[?&]crm=1/.test(location.search)&&window.opener){
     if(!ORIGEM_CRM.test(e.origin)||!e.data||typeof e.data!=="object"||!/^hgo-crm/.test(String(e.data.tipo||""))||/pronto|recebido|projeto/.test(e.data.tipo))return;
     // arquivos que chegam depois, numa mensagem separada
     if(recebido){juntaTextos(e.data);const L=achaArquivos(e.data);if(!L.length)return;arqsCRM.push(...L);const r=await usaArquivos(L);try{e.source.postMessage({tipo:"hgo-crm-recebido",n:arqsCRM.length},e.origin)}catch(_){}
-      const falta=avisoFinal(dadosCRM||{},r.erros.length?` (não abri: ${r.erros.join("; ")})`:"");if(!falta.length&&qModSel)setTimeout(()=>$("#qGo").click(),400);return}
+      const falta=avisoFinal(dadosCRM||{},r.erros.length?` (não abri: ${r.erros.join("; ")})`:"");if(!falta.length&&qModSel)setTimeout(()=>$("#qGo").click(),400);else if(falta.length)abreExistente(falta);return}
     if(e.data.tipo!=="hgo-crm-dados")return;
     recebido=true;
     const d=e.data.dados||{};dadosCRM=d;nomeCRM=d.cliente||d.nome||"cliente";
@@ -164,7 +164,7 @@ if(/[?&]crm=1/.test(location.search)&&window.opener){
       }
       // cliente que já tem projeto no HomologaGO (ex. reenvio depois de reprova): o que o CRM não mandou
       // (módulo, quantidade, inversor, localização, modalidade) vem do projeto que já existe, e ele é atualizado
-      {const ex=projetoDoCliente(d,await projetosComNuvem());
+      {const ex=projetoDoCliente(d,await projetosComNuvem());exCRM=ex;
         if(ex){const usou=[];
           for(const k of ["iP","iQ","mP","mQ","iFab","iMod","mFab","mMod"])if((d[k]==null||d[k]===""||(/P|Q$/.test(k)&&!n(d[k])))&&ex[k]!=null&&ex[k]!==""){d[k]=ex[k];usou.push(k)}
           poe("#q_iP",d.iP);poe("#q_iQ",d.iQ||1);poe("#q_mP",d.mP);poe("#q_mQ",d.mQ);poe("#q_iFab",d.iFab);poe("#q_iMod",d.iMod);poe("#q_mFab",d.mFab);poe("#q_mMod",d.mMod);
@@ -175,7 +175,8 @@ if(/[?&]crm=1/.test(location.search)&&window.opener){
       // o CRM manda os dados na hora e os documentos do grupo logo depois ("hgo-crm-arquivos"), quando termina de baixar
       const diag=!arqs.length?" Aguardando os documentos do grupo que o CRM está baixando…":r.erros.length?` (não abri: ${r.erros.join("; ")})`:"";
       const falta=avisoFinal(d,diag);
-      if(!arqs.length)setTimeout(()=>{if(!arqsCRM.length)avisoFinal(d," O CRM não mandou nenhum documento do grupo. Veja o aviso na aba do CRM: normalmente o robô ainda não recebeu a CNH/RG e a conta no grupo. Reenvie lá e abra pelo CRM de novo, ou arraste os arquivos nos quadros 1 e 2.")},60000);
+      if(falta.length&&arqs.length)abreExistente(falta);
+      if(!arqs.length)setTimeout(()=>{if(!arqsCRM.length)avisoFinal(d," O CRM não mandou nenhum documento do grupo. Veja o aviso na aba do CRM: normalmente o robô ainda não recebeu a CNH/RG e a conta no grupo. Reenvie lá e abra pelo CRM de novo, ou arraste os arquivos nos quadros 1 e 2.");if(!arqsCRM.length)abreExistente(["documentos do grupo"])},60000);
       try{e.source.postMessage({tipo:"hgo-crm-recebido",n:arqs.length},e.origin)}catch(_){}
       crmJanela=e.source;crmOrigem=e.origin;botaoCRM();
       if(!falta.length&&qModSel){setTimeout(()=>$("#qGo").click(),400)}
@@ -191,6 +192,16 @@ if(/[?&]crm=1/.test(location.search)&&window.opener){
       const t=tk(x.nome);if(alvo.length<2||!perto(alvo[0],t[0]||""))return 0;return alvo.slice(1).every(w=>t.slice(1).some(v=>perto(w,v)))?2:0};
     const L=Object.values(todos).map(x=>[nota(x),x]).filter(([s])=>s>0).sort((a,b)=>b[0]-a[0]||String(b[1]._saved||"").localeCompare(String(a[1]._saved||"")));
     return L.length?L[0][1]:null;
+  }
+  // reenvio de cliente que já tem projeto e o grupo não trouxe RG/CNH ou conta (ou o robô trocou um pelo outro):
+  // abre o projeto que já existe, completo, em vez de deixar um projeto novo em branco
+  let exCRM=null,abriu=false;
+  function abreExistente(falta){
+    if(!exCRM||abriu)return;abriu=true;
+    const id=exCRM._id;P={...exCRM,_id:id};delete P._pendente;delete P._soNuvem;delete P._nuvemEm;plantaImg=P.planta||null;
+    const a=projects();if(!a[id]){a[id]={...semImagemGrande(P),_pendente:false};store("hgo_projects",a)}
+    afterLoad();
+    aviso(`📥 Recebido do CRM: ${nomeCRM}. Os arquivos do grupo não bastam para um projeto novo (falta: ${falta.join(", ")}), então abri o projeto que já existe de ${P.nome}, completo. Confira e clique em Gerar todos.`);
   }
   let crmJanela=null,crmOrigem="";
   function botaoCRM(){
