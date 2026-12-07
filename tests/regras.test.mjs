@@ -56,9 +56,9 @@ test("disjuntor vazio e dados do titular faltando bloqueiam", async () => {
 test("TRT com a potência dos módulos é recusada; com a do inversor passa", async () => {
   await base();
   const modulos = await pag.evaluate(() => { artArq = { nome: "trt.pdf" }; trtInfo = { ok: true, texto: "x", dig: "52998224725", kws: [12.4] }; return conferenciaCruzada(calc()) });
-  assert.ok(tem(modulos, "bad", /potência dos módulos/));
+  assert.ok(tem(modulos, "bad", /não bate com a potência de geração/));
   const inversor = await pag.evaluate(() => { trtInfo.kws = [10]; return conferenciaCruzada(calc()) });
-  assert.ok(tem(inversor, "ok", /igual à potência dos inversores/));
+  assert.ok(tem(inversor, "ok", /igual à potência de geração/));
   assert.ok(!inversor.some(([s]) => s === "bad"));
 });
 
@@ -115,4 +115,14 @@ test("potência dos módulos sai igual (2 casas) em formulário, memorial e unif
     return ["form", "memo", "unif"].map((id) => [id, txt(id).includes("17,36"), /17,4\s?kWp/.test(txt(id))]);
   });
   for (const [id, tem, arred] of r) { assert.ok(tem, `${id} sem 17,36`); assert.ok(!arred, `${id} com 17,4 kWp`) }
+});
+
+test("reprova Manoel 07/12: inversor 20 kW e módulos 19,52 kWp → formulário, memorial e TRT usam a menor (19,52)", async () => {
+  await base();
+  const r = await pag.evaluate(() => { P.iP = 20; P.mP = 610; P.mQ = 32; const c = calc();
+    const f = document.createElement("div"); f.innerHTML = docForm(c); const t = f.textContent.replace(/\s+/g, " ");
+    artArq = { nome: "trt.pdf" }; trtInfo = { ok: true, texto: "x", dig: "52998224725", kws: [20] }; const v20 = conferenciaCruzada(c);
+    trtInfo.kws = [19.52]; const v1952 = conferenciaCruzada(c);
+    return { pinst: c.pinst, orc: /Potência Geração do Orçamento\s*19,52/.test(t), pgt: /\(PGT\)\s*19,52/.test(t), trt: dadosTRT().kwp, ruim20: v20.some(([s, m]) => s === "bad" && /TRT/.test(m)), ok1952: !v1952.some(([s, m]) => s === "bad" && /TRT/.test(m)) } });
+  assert.deepEqual(r, { pinst: 19.52, orc: true, pgt: true, trt: "19,520", ruim20: true, ok1952: true });
 });

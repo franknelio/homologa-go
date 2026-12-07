@@ -86,12 +86,12 @@ OBRA / SERVIÇO
 
 TRT (formulário "Preencher Termo de Responsabilidade Técnica")
 - Forma de registro: INICIAL · Participação: INDIVIDUAL · Finalidade: ${/rural/i.test(P.classe||"")?"Rural":/comerc/i.test(P.classe||"")?"Comercial":"Residencial"} · Ação institucional: NENHUM
-- Observação (copie exatamente): PROJETO DE MICROGERAÇÃO FOTOVOLTAICO CONECTADO A REDE ${fmt(c.pca,c.pca%1?2:0)}kWp. - EXECUÇÃO DE MICROGERAÇÃO FOTOVOLTAICO CONECTADO A REDE ${fmt(c.pca,c.pca%1?2:0)}kWp. - EXECUÇÃO DE CONEXÃO (EQUIPOTENCIALIZAÇÃO) DE MODULOS FOTOVOLTAICOS AO SISTEMA DE ATERRAMENTO. - VISTORIA COM LAUDO TECNICO DE MICROGERAÇÃO FOTOVOLTAICO CONECTADO A REDE ${fmt(c.pca,c.pca%1?2:0)}kWp.
+- Observação (copie exatamente): PROJETO DE MICROGERAÇÃO FOTOVOLTAICO CONECTADO A REDE ${fmt(c.pinst,c.pinst%1?2:0)}kWp. - EXECUÇÃO DE MICROGERAÇÃO FOTOVOLTAICO CONECTADO A REDE ${fmt(c.pinst,c.pinst%1?2:0)}kWp. - EXECUÇÃO DE CONEXÃO (EQUIPOTENCIALIZAÇÃO) DE MODULOS FOTOVOLTAICOS AO SISTEMA DE ATERRAMENTO. - VISTORIA COM LAUDO TECNICO DE MICROGERAÇÃO FOTOVOLTAICO CONECTADO A REDE ${fmt(c.pinst,c.pinst%1?2:0)}kWp.
 
 ATIVIDADE CONTRATADA (Adicionar Atividade)
 - Nível atividade: 13 - PROJETO · Atividade profissional: 50 - PROJETO E EXECUÇÃO
 - Atividades (adicione os 4 códigos): 1761 (Produção de energia > Solar), 1789 (Geração de energia > Solar fotovoltaica), 3096 (Aterramento), 3159 (Sistema de geração distribuída)
-- Unidade de medida: kWp - Quilowatt Pico · Quantidade: ${fmt(c.pca,3)}
+- Unidade de medida: kWp - Quilowatt Pico · Quantidade: ${fmt(c.pinst,3)}
 - Potência do inversor: ${fmt(c.pca,2)} kW (${v(P.iQ)}x ${v(P.iFab)} ${v(P.iMod)})
 - Módulos: ${v(P.mQ)}x ${v(P.mFab)} ${v(P.mMod)} de ${v(P.mP)} Wp
 
@@ -119,9 +119,9 @@ function dadosTRT(){
   const cl=String(P.classe||"");
   const pn=String(P.nome||"").trim().split(/\s+/)[0].normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
   const sexo=/^(LUCA|JOSHUA|ISAIA|JONA|ELIA|MATIA|NICOLA|BATISTA)S?$/.test(pn)?"M":/(A|ANE|ENE|ETE|ICE|INE|ELE|ILDE|IS|Y|EL)$/.test(pn)&&!/^(MANUEL|MIGUEL|DANIEL|GABRIEL|RAFAEL|SAMUEL|ISRAEL|NATANAEL|EMANUEL|ABEL|JOEL|MOISES|LUIS|DENIS|LUIZ|JOSE|ALEXIS|ELIS)$/.test(pn)?"F":"M";
-  return {nome:P.nome||"",sexo,doc:String(P.doc||"").replace(/\D/g,""),tel:P.tel||"",kwp:fmt(c.pca,3),
+  return {nome:P.nome||"",sexo,doc:String(P.doc||"").replace(/\D/g,""),tel:P.tel||"",kwp:fmt(c.pinst,3),
     finalidade:/rural/i.test(cl)?"30":/comerc/i.test(cl)?"17":/indust/i.test(cl)?"23":"29",
-    obs:`PROJETO DE MICROGERAÇÃO FOTOVOLTAICO CONECTADO A REDE ${fmt(c.pca,c.pca%1?2:0)}kWp. - EXECUÇÃO DE MICROGERAÇÃO FOTOVOLTAICO CONECTADO A REDE ${fmt(c.pca,c.pca%1?2:0)}kWp. - EXECUÇÃO DE CONEXÃO (EQUIPOTENCIALIZAÇÃO) DE MODULOS FOTOVOLTAICOS AO SISTEMA DE ATERRAMENTO. - VISTORIA COM LAUDO TECNICO DE MICROGERAÇÃO FOTOVOLTAICO CONECTADO A REDE ${fmt(c.pca,c.pca%1?2:0)}kWp.`,
+    obs:`PROJETO DE MICROGERAÇÃO FOTOVOLTAICO CONECTADO A REDE ${fmt(c.pinst,c.pinst%1?2:0)}kWp. - EXECUÇÃO DE MICROGERAÇÃO FOTOVOLTAICO CONECTADO A REDE ${fmt(c.pinst,c.pinst%1?2:0)}kWp. - EXECUÇÃO DE CONEXÃO (EQUIPOTENCIALIZAÇÃO) DE MODULOS FOTOVOLTAICOS AO SISTEMA DE ATERRAMENTO. - VISTORIA COM LAUDO TECNICO DE MICROGERAÇÃO FOTOVOLTAICO CONECTADO A REDE ${fmt(c.pinst,c.pinst%1?2:0)}kWp.`,
     atividades:["1761","1789","3096","3159"],inicio:br(hoje),fim:br(d2),valor:"500,00",
     cep:String(P.cep||"").replace(/\D/g,"").replace(/^(\d{5})(\d{3})$/,"$1-$2"),tipoLog:tipo,logradouro:logr.toUpperCase(),numero:num||"S/N",
     bairro:String(P.bairro||"").toUpperCase(),cidade:P.cidade||"",uf:(P.uf||"GO").toUpperCase(),

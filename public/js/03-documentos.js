@@ -162,7 +162,7 @@ function docMemoTec(c){
   const tb=rows=>`<table class="tq">${rows.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</table>`;
   const tg=rows=>`<table class="tg">${rows.map(([a,b])=>b===undefined?`<tr><td colspan="2" class="c">${a}</td></tr>`:`<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</table>`;
   const lig=UP(P.ligacao||"Monofásico"),nf=fasesUC(),vn=vnUC(),cab=cabEntUC(),pd=pdEq(),mod=UP(P.modalidade||"Autoconsumo local");
-  const pot=kwTxt(c.pca),iq=n(P.iQ)||1,u=utm(n(P.lat),n(P.lon)),nova=(P.tipoSolic||"").includes("nova");
+  const pot=kwTxt(c.pinst),iq=n(P.iQ)||1,u=utm(n(P.lat),n(P.lon)),nova=(P.tipoSolic||"").includes("nova");
   const titulo=`${c.categoria==="Minigeração"?"MINIGERAÇÃO":"MICROGERAÇÃO"} DISTRIBUÍDA UTILIZANDO UM SISTEMA DE ENERGIA SOLAR FOTOVOLTAICA DE ${pot}kW CONECTADO À REDE DE ENERGIA ELÉTRICA DE BAIXA TENSÃO EM ${vn}V, CARACTERIZADO COMO ${esc(mod)}`;
   const docCli=String(P.doc||"").replace(/\D/g,"").length>11?"CNPJ":"CPF";
   const assin=`<div class="masn">${imgAssin("height:62px;display:block;margin:0 auto -6px")}<div class="ln"></div>ASSINATURA DO RESPONSÁVEL TÉCNICO<br>${esc(UP(P.rtNome))}<br>REGISTRO: ${esc(regRT())} - ${esc(ufRT())}<br>${esc(cidRT())}</div>`;
@@ -309,8 +309,8 @@ function docForm(c){
    <div class="as">3. Características da Microgeração Distribuída<br><span style="font-weight:700">Dados Gerais da Central Geradora</span></div>
    <div class="arow"><span class="al w3">Tipo de Fonte Primária ${SEL}</span>${V("SOLAR FOTOVOLTAICA","c w4")}<span class="al">Especificar se necessário</span>${V("","f")}</div>
    <div class="arow"><span class="al w3">Tipo de Geração ${SEL}</span>${V("EMPREGANDO CONVERSOR ELETRÔNICO/INVERSOR","c w4")}<span class="al">Especificar se necessário</span>${V("","f")}</div>
-   <div class="arow"><span class="al w3">Modalidade de Compensação ${SEL}</span>${V("<b>"+esc(mod)+"</b>","c f")}<span class="al">Potência Geração do Orçamento</span>${V(`<b>${fmt(c.pca)}</b>`,"c w1")}<span class="al2"><b>kW</b></span></div>
-   <div class="arow">${V(`<b>${P.modalidade==="Autoconsumo local"?"NÃO É NECESSÁRIO PREENCHER A LISTA DE RATEIO":"PREENCHER A LISTA DE RATEIO (GUIA 2)"}</b>`,"c f nb")}<span class="al">Potência Geração Total da UC(PGT)</span>${V(`<b>${fmt(c.pca)}</b>`,"c w1")}<span class="al2"><b>kW</b></span></div>
+   <div class="arow"><span class="al w3">Modalidade de Compensação ${SEL}</span>${V("<b>"+esc(mod)+"</b>","c f")}<span class="al">Potência Geração do Orçamento</span>${V(`<b>${fmt(c.pinst)}</b>`,"c w1")}<span class="al2"><b>kW</b></span></div>
+   <div class="arow">${V(`<b>${P.modalidade==="Autoconsumo local"?"NÃO É NECESSÁRIO PREENCHER A LISTA DE RATEIO":"PREENCHER A LISTA DE RATEIO (GUIA 2)"}</b>`,"c f nb")}<span class="al">Potência Geração Total da UC(PGT)</span>${V(`<b>${fmt(c.pinst)}</b>`,"c w1")}<span class="al2"><b>kW</b></span></div>
    <div class="arow"><span class="al">Armazenamento (se houver)</span>${V("","f")}<span class="al">Potência Máxima Injetável (se aplicável)</span>${V("","c w1")}<span class="al2"><b>kW</b></span></div>
    <div class="arow"><span class="f"></span><span class="al">Data Início de Operação</span>${V("<b>"+dIni+"</b>","c w1")}<span class="aok ${okG?"":"no"} w2">${okG?"OK: PGT ≤ PD":"PGT &gt; PD"}</span></div>
    <div class="as">4. Documentos necessários que devem ser anexados à Solicitação de Orçamento de Conexão:</div>

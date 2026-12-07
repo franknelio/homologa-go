@@ -213,10 +213,9 @@ function conferenciaCruzada(c){
     if(cpf&&!trtInfo.dig.includes(cpf))add("bad",`A TRT anexada não tem o CPF/CNPJ ${P.doc} do titular. Pode ser a TRT de outro cliente.`);
     const k=trtInfo.kws;
     if(k.length){
-      if(k.some(x=>perto(x,c.pca)))add("ok",`TRT com ${fmt(c.pca,3)} kW, igual à potência dos inversores no formulário.`);
-      else if(k.some(x=>perto(x,c.pcc)))add("bad",`A TRT usa a potência dos módulos (${fmt(c.pcc,3)} kWp), mas o formulário usa a dos inversores (${fmt(c.pca,3)} kW). Foi o motivo da reprova de 03/11: emita a TRT com ${fmt(c.pca,3)}.`);
-      else add("bad",`A potência da TRT (${k.map(x=>fmt(x,3)).join(", ")}) não bate com a dos inversores no formulário (${fmt(c.pca,3)} kW).`);
-    }else add("warn","Não achei a potência no texto da TRT anexada; confira se é "+fmt(c.pca,3)+" kW.");
+      if(k.some(x=>perto(x,c.pinst)))add("ok",`TRT com ${fmt(c.pinst,3)} kW, igual à potência de geração do formulário (a menor entre inversores e módulos).`);
+      else add("bad",`A potência da TRT (${k.map(x=>fmt(x,3)).join(", ")}) não bate com a potência de geração do formulário (${fmt(c.pinst,3)} kW, a menor entre inversores ${fmt(c.pca,3)} kW e módulos ${fmt(c.pcc,3)} kWp). A Equatorial reprova: emita uma TRT retificadora com ${fmt(c.pinst,3)}.`);
+    }else add("warn","Não achei a potência no texto da TRT anexada; confira se é "+fmt(c.pinst,3)+" kW.");
     if(P.rtArt&&!trtInfo.dig.includes(dg(P.rtArt)))add("warn",`O número da ART/TRT do projeto (${esc(P.rtArt)}) não aparece no PDF anexado.`);
   }else if(trtInfo&&trtInfo.ok&&!trtInfo.texto)add("warn","A TRT anexada é imagem (sem texto): confira CPF e potência à mão.");
   // coordenadas do formulário x ponto colado em Localização
