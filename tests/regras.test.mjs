@@ -119,10 +119,16 @@ test("potência dos módulos sai igual (2 casas) em formulário, memorial e unif
 
 test("reprova Manoel 07/12: inversor 20 kW e módulos 19,52 kWp → formulário, memorial e TRT usam a menor (19,52)", async () => {
   await base();
-  const r = await pag.evaluate(() => { P.iP = 20; P.mP = 610; P.mQ = 32; const c = calc();
+  const r = await pag.evaluate(() => { P.iP = 20; P.mP = 610; P.mQ = 32; P.iFases = "Trifásico 380/220 V"; const c = calc();
     const f = document.createElement("div"); f.innerHTML = docForm(c); const t = f.textContent.replace(/\s+/g, " ");
     artArq = { nome: "trt.pdf" }; trtInfo = { ok: true, texto: "x", dig: "52998224725", kws: [20] }; const v20 = conferenciaCruzada(c);
     trtInfo.kws = [19.52]; const v1952 = conferenciaCruzada(c);
-    return { pinst: c.pinst, orc: /Potência Geração do Orçamento\s*19,52/.test(t), pgt: /\(PGT\)\s*19,52/.test(t), trt: dadosTRT().kwp, ruim20: v20.some(([s, m]) => s === "bad" && /TRT/.test(m)), ok1952: !v1952.some(([s, m]) => s === "bad" && /TRT/.test(m)) } });
+    return { pinst: c.pger, orc: /Potência Geração do Orçamento\s*19,52/.test(t), pgt: /\(PGT\)\s*19,52/.test(t), trt: dadosTRT().kwp, ruim20: v20.some(([s, m]) => s === "bad" && /TRT/.test(m)), ok1952: !v1952.some(([s, m]) => s === "bad" && /TRT/.test(m)) } });
   assert.deepEqual(r, { pinst: 19.52, orc: true, pgt: true, trt: "19,520", ruim20: true, ok1952: true });
+});
+
+test("Idelsene 08/12: monofásico 10,5 kW com módulos 6,2 kWp continua com a potência do inversor (processado assim)", async () => {
+  await base();
+  const r = await pag.evaluate(() => { P.iP = 10.5; P.mP = 620; P.mQ = 10; const c = calc(); return [c.pger, dadosTRT().kwp] });
+  assert.deepEqual(r, [10.5, "10,500"]);
 });

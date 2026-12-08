@@ -118,6 +118,9 @@ function calc(){
   const c={};
   c.qtd=n(P.mQ); c.pcc=c.qtd*n(P.mP)/1000; c.pca=n(P.iP)*Math.max(1,n(P.iQ));
   c.pinst=Math.min(c.pcc||Infinity,c.pca||Infinity); if(!isFinite(c.pinst))c.pinst=0;
+  // potência de geração no formulário/memorial/TRT (Equatorial, pareceres de 07–08/12/2026): a do inversor;
+  // só em inversor trifásico de 15 kW ou mais vale a menor entre inversores e módulos (Manoel 20 kW → 19,52; Idelsene mono 10,5 kW passou com 10,5)
+  c.pger=String(P.iFases||"").startsWith("Trif")&&c.pca>=15?c.pinst:(c.pca||c.pinst);
   c.ratio=c.pca?c.pcc/c.pca:0;
   c.area=c.qtd*n(P.mC)*n(P.mL);
   c.anexo=c.pinst<=10?"I":"II"; c.categoria=c.pinst<=75?"Microgeração":"Minigeração"; c.anexoForm=c.pinst<=75?"I":"II";
@@ -213,9 +216,9 @@ function conferenciaCruzada(c){
     if(cpf&&!trtInfo.dig.includes(cpf))add("bad",`A TRT anexada não tem o CPF/CNPJ ${P.doc} do titular. Pode ser a TRT de outro cliente.`);
     const k=trtInfo.kws;
     if(k.length){
-      if(k.some(x=>perto(x,c.pinst)))add("ok",`TRT com ${fmt(c.pinst,3)} kW, igual à potência de geração do formulário (a menor entre inversores e módulos).`);
-      else add("bad",`A potência da TRT (${k.map(x=>fmt(x,3)).join(", ")}) não bate com a potência de geração do formulário (${fmt(c.pinst,3)} kW, a menor entre inversores ${fmt(c.pca,3)} kW e módulos ${fmt(c.pcc,3)} kWp). A Equatorial reprova: emita uma TRT retificadora com ${fmt(c.pinst,3)}.`);
-    }else add("warn","Não achei a potência no texto da TRT anexada; confira se é "+fmt(c.pinst,3)+" kW.");
+      if(k.some(x=>perto(x,c.pger)))add("ok",`TRT com ${fmt(c.pger,3)} kW, igual à potência de geração do formulário .`);
+      else add("bad",`A potência da TRT (${k.map(x=>fmt(x,3)).join(", ")}) não bate com a potência de geração do formulário (${fmt(c.pger,3)} kW). A Equatorial reprova: emita uma TRT retificadora com ${fmt(c.pger,3)}.`);
+    }else add("warn","Não achei a potência no texto da TRT anexada; confira se é "+fmt(c.pger,3)+" kW.");
     if(P.rtArt&&!trtInfo.dig.includes(dg(P.rtArt)))add("warn",`O número da ART/TRT do projeto (${esc(P.rtArt)}) não aparece no PDF anexado.`);
   }else if(trtInfo&&trtInfo.ok&&!trtInfo.texto)add("warn","A TRT anexada é imagem (sem texto): confira CPF e potência à mão.");
   // coordenadas do formulário x ponto colado em Localização
