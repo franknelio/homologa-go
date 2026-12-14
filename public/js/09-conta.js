@@ -137,7 +137,7 @@ if(/[?&]crm=1/.test(location.search)&&window.opener){
     if(!ORIGEM_CRM.test(e.origin)||!e.data||typeof e.data!=="object"||!/^hgo-crm/.test(String(e.data.tipo||""))||/pronto|recebido|projeto/.test(e.data.tipo))return;
     // arquivos que chegam depois, numa mensagem separada
     if(recebido){juntaTextos(e.data);const L=achaArquivos(e.data);if(!L.length)return;arqsCRM.push(...L);const r=await usaArquivos(L);try{e.source.postMessage({tipo:"hgo-crm-recebido",n:arqsCRM.length},e.origin)}catch(_){}
-      const falta=avisoFinal(dadosCRM||{},r.erros.length?` (não abri: ${r.erros.join("; ")})`:"");if(!falta.length&&qModSel)setTimeout(()=>$("#qGo").click(),400);else if(falta.length)abreExistente(falta);return}
+      const falta=avisoFinal(dadosCRM||{},r.erros.length?` (não abri: ${r.erros.join("; ")})`:"");if(!falta.length)gerarCRM();else abreExistente(falta);return}
     if(e.data.tipo!=="hgo-crm-dados")return;
     recebido=true;
     const d=e.data.dados||{};dadosCRM=d;nomeCRM=d.cliente||d.nome||"cliente";
@@ -179,7 +179,7 @@ if(/[?&]crm=1/.test(location.search)&&window.opener){
       if(!arqs.length)setTimeout(()=>{if(!arqsCRM.length)avisoFinal(d," O CRM não mandou nenhum documento do grupo. Veja o aviso na aba do CRM: normalmente o robô ainda não recebeu a CNH/RG e a conta no grupo. Reenvie lá e abra pelo CRM de novo, ou arraste os arquivos nos quadros 1 e 2.");if(!arqsCRM.length)abreExistente(["documentos do grupo"])},60000);
       try{e.source.postMessage({tipo:"hgo-crm-recebido",n:arqs.length},e.origin)}catch(_){}
       crmJanela=e.source;crmOrigem=e.origin;botaoCRM();
-      if(!falta.length&&qModSel){setTimeout(()=>$("#qGo").click(),400)}
+      if(!falta.length)gerarCRM();
     }catch(er){aviso("Não consegui usar os dados do CRM: "+er.message)}
   });
   // projeto já existente do mesmo cliente: CPF, UC ou nome (o nome do CRM pode vir curto ou com uma letra trocada: "Manoel Isidorio")
@@ -195,6 +195,11 @@ if(/[?&]crm=1/.test(location.search)&&window.opener){
   }
   // reenvio de cliente que já tem projeto e o grupo não trouxe RG/CNH ou conta (ou o robô trocou um pelo outro):
   // abre o projeto que já existe, completo, em vez de deixar um projeto novo em branco
+  // o CRM nem sempre manda a modalidade: sem conta de rateio é Autoconsumo local; antes o app dizia "Gerando o projeto…" e parava (Breno, 14/12)
+  function gerarCRM(){
+    if(!qModSel){if([...$("#q_rat").files].length){aviso(`📥 Recebido do CRM: ${nomeCRM}. Escolha a modalidade de compensação e clique em Gerar projeto.`);$("#qMod").classList.add("falta");return}
+      qModSel="Autoconsumo local";desenharQMod()}
+    setTimeout(()=>$("#qGo").click(),400)}
   let exCRM=null,abriu=false;
   function abreExistente(falta){
     if(!exCRM||abriu)return;abriu=true;

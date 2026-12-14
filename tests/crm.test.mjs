@@ -22,6 +22,7 @@ before(async () => {
 after(async () => { await nav?.close(); srv?.fechar() });
 
 test("RG sem papel (IA classifica), conta por nome em data URL e equipamentos", async () => {
+  await app.evaluate(() => { window.__go = 0; window.__trava = (e) => { window.__go++; e.stopImmediatePropagation(); e.preventDefault() }; document.querySelector("#qGo").addEventListener("click", window.__trava, true) });
   await crm.evaluate(async (base) => {
     const cv = document.createElement("canvas"); cv.width = 60; cv.height = 40; cv.getContext("2d").fillRect(0, 0, 30, 20);
     const jpg = cv.toDataURL("image/jpeg");
@@ -32,6 +33,9 @@ test("RG sem papel (IA classifica), conta por nome em data URL e equipamentos", 
   await app.waitForFunction(() => /RG\/CNH 1, conta 1/.test(document.querySelector("#crmAviso")?.textContent || ""), null, { timeout: 15000 });
   const r = await app.evaluate(() => [document.querySelector("#q_docTit").files[0]?.name, qFiles.map((f) => f.name), document.querySelector("#q_iP").value]);
   assert.deepEqual(r, ["WhatsApp Image 2026-11-23.jpeg", ["conta_luz.pdf"], "6"]);
+  // CRM sem modalidade (Breno, 14/12): sem conta de rateio vira Autoconsumo local e gera sozinho, em vez de parar em "Gerando o projeto…"
+  await app.waitForFunction(() => window.__go > 0, null, { timeout: 5000 });
+  assert.equal(await app.evaluate(() => { document.querySelector("#qGo").removeEventListener("click", window.__trava, true); return qModSel }), "Autoconsumo local");
 });
 
 test("arquivo que chega depois entra; contrato nunca vira procuração", async () => {
