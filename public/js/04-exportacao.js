@@ -77,7 +77,7 @@ const pdfLatin=buf=>{const u=new Uint8Array(buf);let s="";for(let i=0;i<u.length
 const pdfConferido=buf=>pdfLatin(buf).includes(MARCA_ASSIN);
 // "impressão digital" dos dados que aparecem nos documentos: PDF antigo da pasta (feito antes de mudar módulo, potência, endereço…)
 // não bate e é gerado de novo antes de subir (ex. diagrama com 620 W e projeto com 600 W)
-function impressaoProj(){const k=["nome","doc","uc","end","bairro","cidade","cep","iFab","iMod","iP","iQ","iReg","mFab","mMod","mP","mQ","mReg","disj","ligacao","tensao","modalidade","benef","rtNome","rtReg","rtArt"].map(x=>String(P[x]??"")).join("|")+"|"+assinRT.length;
+function impressaoProj(){const k=["nome","doc","uc","end","bairro","cidade","cep","iFab","iMod","iP","iQ","iReg","mFab","mMod","mP","mQ","mReg","disj","ligacao","tensao","modalidade","benef","rtNome","rtReg","rtArt"].map(x=>String(P[x]??"")).join("|")+"|"+assinRT.length+"|"+EMAIL_EQ;
   let h=5381;for(let i=0;i<k.length;i++)h=((h<<5)+h+k.charCodeAt(i))>>>0;return "HGO-PROJ-"+h.toString(36)}
 const pdfAtual=buf=>pdfLatin(buf).includes(impressaoProj());
 const docDoArquivo=nome=>{const k=Object.keys(NAMES).find(id=>new RegExp("^"+NAMES[id],"i").test(nome));return k&&DOCS_ASSIN.includes(k)?k:null};
