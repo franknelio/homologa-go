@@ -119,6 +119,8 @@ if(/[?&]crm=1/.test(location.search)&&window.opener){
       let p=papelDe(a);if(!p)p=await classifica(f);
       // "fatura" só pelo nome/marcação do grupo não basta: print do e-mail da reprova da Equatorial chegava como conta de energia
       else if(p==="fatura"&&/^image\//.test(f.type)){const q=await classifica(f);if(q==="outro")p="outro"}
+      // o robô do grupo também marca a foto da fatura como RG (Elmy 04/12, Josemar 16/12): toda foto "doc" é conferida pela IA
+      else if(p==="doc"&&/^image\/|pdf/.test(f.type)){const q=await classifica(f);if(q==="fatura"||q==="proc"||q==="contrato")p=q}
       if(p==="doc"&&!$("#q_docTit").files.length&&!usados.doc){arquivoNoCampo("#q_docTit",f);usados.doc++;res.doc++}
       else if(p==="fatura"){const r=rotuloConta(a);
         if(r==="rec")addRatFiles([f],true);else{addFiles([f]);if(r==="ger")qGerFile=f}

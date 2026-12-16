@@ -101,3 +101,22 @@ test("CRM manda a fatura marcada como RG (Elmy): abre o projeto que já existe, 
   assert.deepEqual(r.slice(0, 4), ["00000000-0000-0000-0000-0000000000bb", "ELMY ALVES PEREIRA", "111.444.777-35", "MIN 5000TL-X"]);
   await app3.close();
 });
+
+test("robô marca a foto da fatura como RG (Josemar 16/12): a IA confere e ela vira conta; o RG de verdade fica no quadro 1", async () => {
+  const [app4] = await Promise.all([ctx.waitForEvent("page"), crm.evaluate((u) => { window.__app4 = window.open(u + "/?crm=1") }, base)]);
+  let n = 0;
+  await app4.route("**/api/ler-documentos", (r) => { const tipo = JSON.parse(r.request().postData() || "{}").tipo;
+    r.fulfill({ contentType: "application/json", body: JSON.stringify({ dados: tipo === "classificar" ? { tipo: n++ === 0 ? "fatura" : "rg_cnh" } : {} }) }) });
+  await app4.waitForFunction(() => typeof achaArquivos === "undefined" && typeof calc === "function");
+  await app4.evaluate(() => { sessao = { user: { id: "u1" }, access_token: "x" }; document.querySelector("#qGo").addEventListener("click", (e) => { e.stopImmediatePropagation(); e.preventDefault() }, true) });
+  await crm.evaluate((base) => {
+    const cv = document.createElement("canvas"); cv.width = 60; cv.height = 40; cv.getContext("2d").fillRect(0, 0, 30, 20);
+    const jpg = cv.toDataURL("image/jpeg").split(",")[1];
+    window.__app4.postMessage({ tipo: "hgo-crm-dados", dados: { cliente: "JOSEMAR TESTE", iP: 3, mP: 610, mQ: 6 },
+      arquivos: [{ nome: "foto-2026-12-14.jpg", papel: "doc", mime: "image/jpeg", base64: jpg }, { nome: "rg.jpg", papel: "doc", mime: "image/jpeg", base64: jpg }] }, base);
+  }, base);
+  await app4.waitForFunction(() => /RG\/CNH 1, conta 1/.test(document.querySelector("#crmAviso")?.textContent || ""), null, { timeout: 15000 });
+  const r = await app4.evaluate(() => [document.querySelector("#q_docTit").files[0]?.name, qFiles.map((f) => f.name)]);
+  assert.deepEqual(r, ["rg.jpg", ["foto-2026-12-14.jpg"]]);
+  await app4.close();
+});
