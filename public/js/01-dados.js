@@ -126,7 +126,7 @@ function calc(){
   c.anexo=c.pinst<=10?"I":"II"; c.categoria=c.pinst<=75?"Microgeração":"Minigeração"; c.anexoForm=c.pinst<=75?"I":"II";
   const vfn=220, vff=380;
   const I=n(P.disj);
-  c.pdisp=n(P.disj)?pdEq().kw:0; // mesma PD dos documentos (V x I x FP 0,92)
+  c.pdisp=n(P.disj)?pdEq().kw:0; // mesma PD dos documentos (V x I x FP; FP 1 no monofásico)
   // strings
   const SL=listaStrings(), G=porMppt(SL), msMax=Math.max(...SL.map(x=>x.m)), msMin=Math.min(...SL.map(x=>x.m));
   c.strings=SL; c.mppts=G; c.qtdStr=SL.reduce((a,x)=>a+x.m,0);
@@ -144,6 +144,8 @@ function calc(){
   // disjuntor CA da geração igual ao disjuntor do padrão de entrada, como nos modelos aprovados pela Equatorial GO
   // o inversor limita a injeção à sua potência nominal, então basta a corrente nominal de saída
   c.disjCAcalc=BRK_UC.find(b=>b>=c.iTot)||BRK_UC[BRK_UC.length-1];
+  // monofásico é limitado a 12 kW na Equatorial: até 11 kW de inversor basta o disjuntor de 50 A (decisão do usuário, Elmy 10,5 kW, 16/12/2026)
+  if(P.ligacao!=="Trifásico"&&c.disjCAcalc>50&&c.pca<=11)c.disjCAcalc=50;
   c.disjCA=Math.max(disjPadrao(P.disj)||0,c.disjCAcalc);
   const ca=CAB.find(([s,a])=>a>=c.disjCA&&s>=2.5)||CAB[CAB.length-1]; c.cabCA=ca[0];
   const L=n(P.dCA), rho=0.0178;

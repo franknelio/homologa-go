@@ -7,7 +7,7 @@ function render(){
   if(typeof corrigeModelos==="function"&&corrigeModelos())setTimeout(()=>{syncForm();store("hgo_current",P)},0);
   // projeto sem CEP (chegou do CRM, da entrada rápida ou foi aberto): busca uma vez por endereço
   if(typeof cepAuto==="function"&&!String(P.cep||"").replace(/\D/g,"")&&P.cidade&&P.end){const k=[P._id,P.cidade,P.end].join("|");if(render._cep!==k||render._cepP!==P){render._cep=k;render._cepP=P;setTimeout(()=>cepAuto().catch(()=>{}),300)}}
-  if(document.activeElement?.id!=="f_disj"&&(n(P.iP)||n(P.disj))){const d=Math.max(disjPadrao(P.disj)||0,calc().disjCAcalc);if(d!==n(P.disj)){P.disj=d;const e=$("#f_disj");if(e)e.value=d}}
+  if(document.activeElement?.id!=="f_disj"&&(n(P.iP)||n(P.disj))){const d=P._disjPadrao?calc().disjCAcalc:Math.max(disjPadrao(P.disj)||0,calc().disjCAcalc);if(d!==n(P.disj)){P.disj=d;const e=$("#f_disj");if(e)e.value=d}}
   const c=calc();
   $("#kpis").innerHTML=[["Potência instalada",fmt(c.pinst)+" kW"],["Gerador CC",fmt(c.pcc)+" kWp"],["Geração estimada",fmt(c.gerMes,0)+" kWh/mês"],["Formulário","Anexo "+c.anexoForm]].map(([a,b])=>`<div class="kpi"><small>${a}</small><strong>${b}</strong></div>`).join("");
   $("#checks").innerHTML=checks(c).map(([s,t])=>`<div class="chk ${s}"><b>${s==="ok"?"✓":s==="warn"?"!":"✕"}</b><span>${t}</span></div>`).join("")+(P._exemplo?`<div class="chk warn"><b>!</b><span><span class="tag-ex">Exemplo</span> Dados fictícios de demonstração. Abra “Projetos → Novo projeto em branco” para começar o seu.</span></div>`:"");

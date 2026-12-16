@@ -124,7 +124,8 @@ function vnUC(){return P.ligacao==="Monofásico"?220:380}
 // potência disponibilizada pelo modelo da Equatorial: PD = Vn × Idg × NF / 1000, PD(kW) = PD(kVA) × 0,92
 // condutor do ramal de entrada: o informado ou o padrão Equatorial pelo disjuntor (mesmo valor em todos os documentos)
 function cabEntUC(){const d=n(P.disj);return n(P.cabEnt)||(d<=50?10:d<=63?16:d<=80?25:d<=100?35:50)}
-function pdEq(){const nf=P.ligacao==="Trifásico"?Math.sqrt(3):1,kva=vnUC()*n(P.disj)*nf/1000;return {nf,kva,kw:kva*0.92}}
+// monofásico (decisão do usuário 16/12/2026, pendência Elmy): FP 1, PD(kW) = PD(kVA); 50 A → 11 kW, dentro do limite de 12 kW
+function pdEq(){const tri=P.ligacao==="Trifásico",nf=tri?Math.sqrt(3):1,fp=tri?0.92:1,kva=vnUC()*n(P.disj)*nf/1000;return {nf,fp,kva,kw:kva*fp}}
 // levantamento de carga: "descrição; potência W; quantidade" por linha
 // levantamento de carga: o digitado em "cargas" ou, se vazio, eletrodomésticos e eletrônicos gerados
 // automaticamente somando 65% da potência dos inversores (35% abaixo, regra do usuário) ou a carga informada
@@ -206,7 +207,7 @@ function docMemoTec(c){
    <h4>5.2.&nbsp;&nbsp; Disjuntor de Entrada</h4><p>No ponto de entrega/conexão é instalado um disjuntor termomagnético, em conformidade com a norma NT.00001.EQTL.Normas e Padrões da Equatorial Energia, com as seguintes características:</p>
    ${tb([["NUMERO DE POLOS",nf],["TENSÃO NOMINAL",vn],["CORRENTE NOMINAL (A)",val("disj")],["FREQUÊNCIA NOMINAL (Hz)",60],["ELEMENTO DE PROTEÇÃO","TERMOMAGNÉTICO"],["CAPACIDADE MÁXIMA DE INTERRUPÇÃO","3 kA"],["CURVA DE ATUAÇÃO","C"]])}
    <h4>5.3.&nbsp;&nbsp; Potência Disponibilizada</h4><p>A potência disponibilizada para unidades consumidora onde será instalada a microGD é (será) igual à:</p>
-   ${tb([["PD [kVA]","(Vn [V] X Idg [A] X NF)/1000"],["PD [kW]","PD [kVA] x FP"],["Vn",vn],["Idg",val("disj")],["NF",pd.nf===1?1:"1,73"],["FP","0,92"],["PD (kVA)",fmt(pd.kva)],["PD (kW)",fmt(pd.kw)]])}
+   ${tb([["PD [kVA]","(Vn [V] X Idg [A] X NF)/1000"],["PD [kW]","PD [kVA] x FP"],["Vn",vn],["Idg",val("disj")],["NF",pd.nf===1?1:"1,73"],["FP",pd.fp===1?"1":"0,92"],["PD (kVA)",fmt(pd.kva)],["PD (kW)",fmt(pd.kw)]])}
    <div class="mnot">NOTA 4: A potência de geração deve ser menor ou igual a potência disponibilizada PD em kW.<br>NOTA 5: Vn é a tensão nominal entre fase e neutro para instalações monofásicas ou entre fases para bifásicas e trifásicas.<br>NOTA 6: NF é um fator referente ao número de fases, igual a 1 para sistemas monofásicos e bifásicos ou √3&nbsp; para sistemas trifásicos.</div>`);
   // 7. caixa de medição e ramal
   const dims=String(P.cxDim||"380mm X 500mm X 186,4mm").split(/\s*[xX×]\s*/).map(s=>s.trim());

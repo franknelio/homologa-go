@@ -138,3 +138,10 @@ test("monofásico com potência disponibilizada acima de 12 kW é bloqueado (Elm
   const r = await pag.evaluate(() => { P.iP = 10.5; P.disj = 63; const a = checks(calc()).some(([s, m]) => s === "bad" && /limitado a 12 kW/.test(m)); P.disj = 50; const b = checks(calc()).some(([s, m]) => /limitado a 12 kW/.test(m)); return [a, b] });
   assert.deepEqual(r, [true, false]);
 });
+
+test("Elmy: monofásico 10,5 kW com disjuntor calculado fica em 50 A e PD 11 kW (FP 1), sem bloqueio", async () => {
+  await base();
+  const r = await pag.evaluate(() => { P.iP = 10.5; P.iIout = 52.5; P.disj = 63; P._disjPadrao = true; render(); const c = calc();
+    return [P.disj, +c.pdisp.toFixed(2), checks(c).some(([s, m]) => s === "bad" && /12 kW|excede/.test(m))] });
+  assert.deepEqual(r, [50, 11, false]);
+});
