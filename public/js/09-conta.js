@@ -155,7 +155,7 @@ if(/[?&]crm=1/.test(location.search)&&window.opener){
       if(/^https?:\/\//i.test(String(d.loc||"").trim())&&sessao){aviso("📥 Recebido do CRM: "+nomeCRM+". Abrindo o link da localização…");
         try{const rr=await fetch("api/local?q="+encodeURIComponent(String(d.loc).trim()),{headers:{authorization:"Bearer "+sessao.access_token}});const j=await rr.json();if(rr.ok&&isFinite(j.lat))poe("#q_loc",`${(+j.lat).toFixed(7)}, ${(+j.lon).toFixed(7)}`)}catch(_){}}
       // equipamentos: se o CRM não mandou separados, a IA lê das mensagens do grupo
-      if(!(n(d.iP)&&n(d.mP)&&n(d.mQ))&&sample){
+      if((!(n(d.iP)&&n(d.mP)&&n(d.mQ))||!d.iMod||!d.mMod)&&sample){
         aviso("📥 Recebido do CRM: "+nomeCRM+". Lendo os equipamentos nas mensagens do grupo…");
         const textos=[];const junta=(o,p="")=>{if(o==null)return;if(typeof o==="string"||typeof o==="number"){if(String(o).length<5000&&!dataUrl(o))textos.push((p?p+": ":"")+o)}else if(Array.isArray(o))o.forEach(x=>junta(x,p));else if(typeof o==="object"&&!(o instanceof Blob))for(const [k,v] of Object.entries(o))if(!/b64|base64|conteudo|content|buf|bytes/i.test(k))junta(v,k)};
         junta(d);for(const [k,v] of Object.entries(e.data))if(!["tipo","dados"].includes(k))junta(v,k);
