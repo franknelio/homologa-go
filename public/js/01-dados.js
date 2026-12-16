@@ -172,6 +172,8 @@ function checks(c){
   const r=[]; const add=(s,t)=>r.push([s,t]);
   if(!c.pinst){add("bad","Informe módulos e inversor para calcular a potência.");return r}
   add(c.pinst<=75?"ok":"warn",`${c.categoria} de ${fmt(c.pinst)} kW → formulário ANEXO ${c.anexoForm} da NT.00020.EQTL${c.anexo==="II"?"; acima de 10 kW também vai o diagrama de blocos":""}.`);
+  // Equatorial GO (Elmy, 16/12/2026): "o fornecimento monofásico é limitado até 12 kW" — PD do formulário acima disso é reprovada
+  if(c.pdisp&&P.ligacao!=="Trifásico"&&c.pdisp>12) add("bad",`Monofásico é limitado a 12 kW pela Equatorial, mas o disjuntor de ${P.disj} A dá potência disponibilizada de ${fmt(c.pdisp)} kW. Use disjuntor de 50 A, inversor menor ou passe a UC para trifásica.`);
   if(c.pdisp) add(c.pinst<=c.pdisp?"ok":"bad",`Potência disponibilizada pelo padrão ≈ ${fmt(c.pdisp)} kW (disjuntor ${P.disj} A). ${c.pinst<=c.pdisp?"A geração cabe no padrão atual.":"A geração excede: é preciso aumento de carga/troca de padrão."}`);
   const qs=c.qtdStr; if(qs&&qs!==c.qtd) add("bad",`Strings somam ${qs} módulos, mas a quantidade informada é ${c.qtd}.`);
   if(c.vocMax&&n(P.iVmax)) add(c.vocMax<=n(P.iVmax)?"ok":"bad",`Voc da string a ${P.tmin??8} °C = ${fmt(c.vocMax,0)} V (limite do inversor ${P.iVmax} V).`);

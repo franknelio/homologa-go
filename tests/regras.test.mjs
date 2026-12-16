@@ -132,3 +132,9 @@ test("Idelsene 08/12: monofásico 10,5 kW com módulos 6,2 kWp continua com a po
   const r = await pag.evaluate(() => { P.iP = 10.5; P.mP = 620; P.mQ = 10; const c = calc(); return [c.pger, dadosTRT().kwp] });
   assert.deepEqual(r, [10.5, "10,500"]);
 });
+
+test("monofásico com potência disponibilizada acima de 12 kW é bloqueado (Elmy 16/12)", async () => {
+  await base();
+  const r = await pag.evaluate(() => { P.iP = 10.5; P.disj = 63; const a = checks(calc()).some(([s, m]) => s === "bad" && /limitado a 12 kW/.test(m)); P.disj = 50; const b = checks(calc()).some(([s, m]) => /limitado a 12 kW/.test(m)); return [a, b] });
+  assert.deepEqual(r, [true, false]);
+});
